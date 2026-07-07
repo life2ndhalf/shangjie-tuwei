@@ -1,0 +1,54 @@
+# 项目私有记忆（勿上传）
+.workbuddy/
+
+# 临时 / 诊断文件（勿上传）
+_diagnostic_deep.html
+_engine_play_test.html
+audio_test_minimal.html
+audio_tryout.html
+music_citypop_preview.html
+music_preview.html
+fix_music*.py
+_compress_*.py
+_convert_*.py
+_server.log
+nul
+__pycache__/
+_chk/
+
+# 任务记录 / 旧版本 / 备份（勿上传）
+CC任务_*.md
+Kimi任务_*.md
+*backup*
+*_backup_*
+备份*/
+scripts_backup_*/
+scripts/
+archive/
+output/
+data/
+data_bak/
+assets/
+serve.py
+start_server.bat
+synth_ballad.html
+tools/
+*正式版*/
+
+# 旧文档（只保留 设计规范.md）
+docs/overview.md
+docs/part_overview.txt
+docs/test_output.md
+docs/商界突围v3_设计文档.md
+docs/游戏设计文档.md
+docs/项目记忆.md
+
+# scenes 里只保留 JPG 插画，排除 base64 文本 / 音频 / 候选素材
+scenes/*_b64.txt
+scenes/*.mp3
+scenes/mixkit_candidates/
+scenes/*.png
+
+# 系统文件
+.DS_Store
+Thumbs.db

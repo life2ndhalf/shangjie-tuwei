@@ -1,0 +1,2118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>商界突围 - 人生决策模拟</title>
+<style>
+/* ===== RESET ===== */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-text-size-adjust:100%}
+body{
+  font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#ece6db;color:#1d1d1f;min-height:100vh;
+  display:flex;justify-content:center;align-items:center;padding:20px;
+  line-height:1.8
+}
+
+/* ===== CONTAINER ===== */
+.game-container{
+  width:min(540px,100%,calc((100vh - 40px) * 3 / 4));
+  background:#faf7f0;
+  border-radius:0;position:relative;
+  aspect-ratio:3/4;overflow:hidden;
+  box-shadow:0 1px 4px rgba(0,0,0,0.08),0 4px 16px rgba(0,0,0,0.06)
+}
+.game-container::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;
+  width:6px;background:#1b2838;z-index:2
+}
+
+/* ===== SCREENS ===== */
+.screen{display:none;position:absolute;inset:0}
+.screen.active{display:flex;flex-direction:column;position:relative;z-index:1;height:100%;animation:screenIn 0.3s ease}
+@keyframes screenIn{from{opacity:0}to{opacity:1}}
+
+/* ===== 1. 精装书封面系统 ===== */
+.start-screen{padding:0;flex:1;min-height:0;display:flex;flex-direction:column}
+.book-cover{padding:48px 32px 36px;position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+.book-cover::after{display:none}
+/* 隐藏滚动条外观：内容仍可滚（滚轮/触摸），但不显示滚动条轨道 */
+.book-cover,.game-main{
+  scrollbar-width:none; /* Firefox */
+  -ms-overflow-style:none; /* IE/Edge legacy */
+}
+.book-cover::-webkit-scrollbar,.game-main::-webkit-scrollbar{display:none} /* Chrome/Safari */
+.game-label{font-size:9px;color:#a09888;letter-spacing:4px;margin-bottom:32px;text-transform:uppercase}
+
+/* 书名：最大视觉焦点 */
+.book-title{
+  font-size:42px;font-weight:800;color:#1b2838;line-height:1.05;
+  letter-spacing:4px;margin-bottom:14px
+}
+
+/* 金线分隔 */
+.cover-divider{
+  width:60px;height:1px;background:var(--accent,#d4a844);margin-bottom:14px
+}
+
+/* 副标题：第X部·名称 */
+.part-label{
+  font-size:15px;font-weight:400;color:#8b8173;letter-spacing:4px;margin-bottom:16px
+}
+
+/* 情绪关键词 */
+.mood-word{
+  font-size:28px;font-weight:600;color:var(--accent,#d4a844);line-height:1.2;
+  letter-spacing:1px;margin-bottom:4px
+}
+
+/* tagline */
+.cover-tagline{
+  font-size:10px;color:#b8b0a4;letter-spacing:3px
+}
+
+/* 弹性撑开区域（内含腰封） */
+.cover-spacer{
+  flex:1;display:flex;flex-direction:column;
+  justify-content:center;align-items:center;padding:12px 0
+}
+
+/* 精装书腰封 */
+.cover-waist{
+  width:100%;background:#faf7f0;border-top:3px solid #c8a96e;
+  padding:14px 20px 12px;text-align:center
+}
+.cover-waist .w-line1{
+  font-size:11px;color:#1b2838;font-weight:600;letter-spacing:1px;margin-bottom:6px
+}
+.cover-waist .w-arc{
+  font-size:10px;color:#c8a96e;letter-spacing:1px;margin-bottom:5px
+}
+.cover-waist .w-line2{
+  font-size:10px;color:#8b8173;letter-spacing:0.5px
+}
+
+/* 按钮行 */
+.btn-row{display:flex;gap:8px;margin-top:0;margin-bottom:14px}
+
+/* 开始游戏按钮 */
+.start-btn{
+  flex:1;display:flex;align-items:center;justify-content:space-between;
+  background:#2a3a4a;color:white;border:none;
+  padding:11px 14px;font-size:13px;font-weight:600;cursor:pointer;
+  transition:all 0.35s;letter-spacing:3px;font-family:inherit
+}
+.start-btn:hover{background:var(--accent,#d4a844)}
+.start-btn .s-left{display:flex;align-items:center;gap:6px}
+.start-btn .s-right{font-size:11px;opacity:0.45}
+
+/* 继续游戏按钮 */
+.continue-btn{
+  flex:1;display:none;align-items:center;justify-content:space-between;
+  background:#c8a96e;color:white;border:none;
+  padding:11px 14px;font-size:13px;font-weight:500;cursor:pointer;
+  transition:all 0.35s;letter-spacing:2px;font-family:inherit
+}
+.continue-btn:hover{background:#b89555}
+.continue-btn .s-left{display:flex;align-items:center;gap:6px}
+.continue-btn .s-right{font-size:11px;opacity:0.45}
+.continue-btn.show{display:flex;animation:fadeUp 0.3s ease}
+@keyframes fadeUp{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+/* 底部金线 */
+.footer-line{
+  width:100%;height:1px;background:var(--accent,#d4a844);opacity:0.3;margin-bottom:14px
+}
+
+/* 底部版权（和人生决策模拟同字号同色） */
+.footer-note{font-size:9px;color:#a09888;text-align:center;letter-spacing:2px}
+
+/* ===== 插图系统（封面 / 章首 / 内容） ===== */
+.cover-illu{
+  width:100%;height:210px;object-fit:cover;object-position:center top;
+  border-radius:14px;margin:0 0 22px;display:block;
+  box-shadow:0 4px 18px rgba(0,0,0,0.18)
+}
+.page-illu{
+  width:100%;height:170px;object-fit:cover;object-position:center;
+  display:block;border-radius:10px;margin-bottom:16px;
+  border:1px solid rgba(107,90,62,0.35);
+  box-shadow:0 3px 10px rgba(0,0,0,0.14)
+}
+
+/* ===== 章首 splash 屏（每章代表图 + 标题叠层） ===== */
+.chapter-intro{position:relative;width:100%;border-radius:12px;overflow:hidden;
+  box-shadow:0 5px 22px rgba(0,0,0,0.22);background:#1a1610;cursor:pointer}
+.chapter-intro-illu{width:100%;height:300px;object-fit:cover;object-position:center;display:block}
+.cover-illu,.page-illu,.chapter-intro-illu{filter:sepia(0.32) contrast(1.08) brightness(0.96)}
+.chapter-intro-overlay{position:absolute;left:0;right:0;bottom:0;padding:20px 18px 16px;
+  background:linear-gradient(to top, rgba(18,14,9,0.94) 30%, rgba(18,14,9,0) 100%);
+  color:#fff;text-align:center}
+.chapter-intro-num{font-size:11px;letter-spacing:3px;color:#e8c87a;margin-bottom:7px;
+  font-family:var(--serif,"Noto Serif SC",serif)}
+.chapter-intro-title{font-size:22px;font-weight:700;line-height:1.3;
+  font-family:var(--serif,"Noto Serif SC",serif);text-shadow:0 2px 8px rgba(0,0,0,0.55)}
+.chapter-intro-sub{font-size:12px;color:#e8dcc4;margin-top:8px;opacity:0.92;line-height:1.6}
+.chapter-intro-hint{font-size:11px;color:#f0e2c0;margin-top:12px;opacity:0.72;
+  animation:ci-pulse 1.6s ease-in-out infinite}
+@keyframes ci-pulse{0%,100%{opacity:.42}50%{opacity:.85}}
+.chapter-intro-btn{position:absolute;top:14px;right:14px;background:rgba(18,14,9,0.55);
+  color:#f3e6c8;border:1px solid rgba(232,200,122,0.6);border-radius:20px;padding:6px 14px;
+  font-size:12px;cursor:pointer;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+
+/* ===== 2. 场景氛围系统 ===== */
+/* ===== 3. 沉浸模式 ===== */
+.game-container.immersive{max-width:100%;box-shadow:none;background:transparent}
+.game-container.immersive::before{display:none}
+.game-container.immersive .game-header{
+  opacity:1;transition:opacity 0.3s;
+  background:rgba(250,247,242,0.9);
+  border-bottom:1px solid rgba(200,169,110,0.2)
+}
+.game-container.immersive .game-header:hover{opacity:1}
+.game-container.immersive .status-bar{opacity:1;transition:opacity 0.3s}
+.game-container.immersive .status-bar:hover{opacity:1}
+.game-container.immersive .game-main{
+  padding:12px 20px;
+  background:rgba(250,247,242,0.88);
+  border-radius:8px;margin:8px
+}
+
+/* ===== 4. 打字机效果 ===== */
+.typewriter-text::after{content:'|';animation:cursorBlink 0.8s infinite;color:#c8a96e;font-weight:300}
+@keyframes cursorBlink{0%,50%{opacity:1}51%,100%{opacity:0}}
+.typewriter-text.done::after{display:none}
+
+/* ===== 5. 对话可视化 ===== */
+.name-highlight{color:#b8860b;font-weight:600}
+.money-glow{color:#d4a844;font-weight:700;animation:moneyPulse 0.6s ease-out}
+@keyframes moneyPulse{0%{text-shadow:0 0 0px transparent}30%{text-shadow:0 0 12px rgba(212,168,68,0.6),0 0 24px rgba(212,168,68,0.3)}100%{text-shadow:0 0 0px transparent}}
+.narrative-text p{margin-bottom:8px}
+.narrative-text strong{color:#b8860b}
+.narrative-text .year-badge{
+  display:inline-block;background:#c8a96e;color:white;padding:2px 10px;
+  border-radius:4px;font-size:11px;margin-bottom:10px;font-weight:600
+}
+
+/* ===== 叙事 — 旁白（素净书卷，与气泡形成对比） ===== */
+.para-narration{
+  color:#3d3d3d;line-height:2.1;margin:10px 0;position:relative;
+}
+
+/* ===== 对话 — 漫画对白气泡 ===== */
+.para-dialogue{
+  position:relative;
+  background:#fffdf8;
+  border:2px solid #6b5a3e;
+  border-radius:16px 16px 16px 4px;
+  padding:16px 16px 13px 18px;
+  margin:18px 0 20px 6px;
+  color:#3d3228;line-height:1.78;
+  box-shadow:0 2px 7px rgba(0,0,0,0.10);
+}
+/* 气泡小尖角（左下） */
+.para-dialogue::after{
+  content:"";position:absolute;left:22px;bottom:-11px;
+  width:0;height:0;
+  border-left:10px solid transparent;
+  border-right:10px solid transparent;
+  border-top:11px solid #6b5a3e;
+}
+.para-dialogue::before{
+  content:"";position:absolute;left:24px;bottom:-7px;z-index:1;
+  width:0;height:0;
+  border-left:8px solid transparent;
+  border-right:8px solid transparent;
+  border-top:9px solid #fffdf8;
+}
+/* 说话人铭牌 — 骑在气泡上沿 */
+.para-dialogue .speaker-tag{
+  position:absolute;top:-12px;left:14px;
+  display:inline-block;font-size:11px;color:#fff;
+  font-weight:600;background:#6b5a3e;
+  padding:2px 11px;border-radius:11px;
+  box-shadow:0 1px 2px rgba(0,0,0,0.18)
+}
+.para-dialogue:not(:has(.speaker-tag)){margin-top:14px}
+
+/* ===== 内心OS — 思考气泡（虚线云） ===== */
+.para-inner-os{
+  position:relative;
+  background:#fcf9f4;
+  border:2px dotted #d4a844;
+  border-radius:16px;
+  padding:12px 16px;
+  margin:16px 0 14px 8px;
+  color:#7a6540;line-height:1.78;
+  font-style:italic;cursor:pointer;transition:background 0.2s
+}
+.para-inner-os::after{
+  content:"💭";position:absolute;top:-11px;left:14px;
+  background:#fff;padding:0 4px;font-size:12px
+}
+.para-inner-os:hover{background:#faf5ea}
+
+/* ===== 混合段落内联高亮 ===== */
+.para-mixed{
+  position:relative;margin:6px 0;line-height:2
+}
+.para-mixed .inline-dialogue{
+  color:#8b6f3c;font-weight:500
+}
+.para-mixed .inline-os{
+  color:#7a6540;font-weight:500;border-bottom:1px dotted #d4a844;
+  cursor:default
+}
+.para-mixed .inline-dialogue-prefix{color:#3d3228}
+
+/* ===== 打字期间禁止翻页区域标记 ===== */
+.page-area.typing-lock{cursor:text !important}
+.page-area.typing-lock .page-arrow{opacity:0.3}
+
+/* ===== 6. 场景氛围系统 ===== */
+.scene-ambient{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:0}
+.scene-ambient.active{opacity:1;transition:opacity 0.4s ease}
+.scene-ambient.exiting{opacity:0;transition:opacity 0.4s ease}
+.scene-office{
+  background:linear-gradient(160deg,#f0ebe3 0%,#faf7f0 60%,#ffffff 100%)
+}
+.scene-office::after{
+  content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(90deg,transparent 0px,transparent 38px,rgba(200,169,110,0.04) 38px,rgba(200,169,110,0.04) 40px),
+    repeating-linear-gradient(0deg,transparent 0px,transparent 38px,rgba(200,169,110,0.03) 38px,rgba(200,169,110,0.03) 40px)
+}
+.scene-meeting{
+  background:radial-gradient(ellipse at 50% 30%,rgba(255,255,255,0.9) 0%,rgba(245,241,234,0.6) 50%,rgba(235,228,218,0.4) 100%),
+    linear-gradient(180deg,#f8f5f0 0%,#ede8de 100%)
+}
+.scene-meeting::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(212,168,68,0.06) 0%,transparent 60%)}
+.scene-construction{
+  background:linear-gradient(170deg,#e8dcc8 0%,#d4c4a8 40%,#c8b898 100%)
+}
+.scene-construction::after{content:'';position:absolute;inset:0;opacity:0.08;
+  background-image:radial-gradient(circle at 20% 50%,#8b7355 1px,transparent 1px),
+    radial-gradient(circle at 80% 30%,#a09070 1px,transparent 1px),
+    radial-gradient(circle at 50% 80%,#7a6a50 1px,transparent 1px);
+  background-size:40px 40px,60px 60px,50px 50px
+}
+.scene-apartment{
+  background:radial-gradient(ellipse at 50% 60%,rgba(255,200,150,0.08) 0%,transparent 50%),
+    linear-gradient(180deg,#f5ede0 0%,#e8dcc8 60%,#ddd0b8 100%)
+}
+.scene-apartment::after{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 60% 55%,rgba(255,180,100,0.06) 0%,transparent 25%);
+  animation:candleFlicker 3s ease-in-out infinite
+}
+@keyframes candleFlicker{0%,100%{opacity:0.3}25%{opacity:0.5}50%{opacity:0.2}75%{opacity:0.4}}
+.scene-corporate{
+  background:linear-gradient(135deg,#f0ebe3 0%,#faf7f0 50%,#fff8ee 100%)
+}
+.scene-corporate::after{content:'';position:absolute;inset:0;
+  background:repeating-linear-gradient(45deg,transparent 0px,transparent 60px,rgba(230,126,34,0.04) 60px,rgba(230,126,34,0.04) 61px),
+    repeating-linear-gradient(-45deg,transparent 0px,transparent 60px,rgba(230,126,34,0.03) 60px,rgba(230,126,34,0.03) 61px)
+}
+
+/* ===== 场景SVG装饰图层 ===== */
+.scene-deco{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:1}
+.scene-deco svg{width:100%;height:100%;display:block}
+.scene-office .scene-deco-office{opacity:1}
+.scene-meeting .scene-deco-meeting{opacity:1}
+.scene-construction .scene-deco-construction{opacity:1}
+.scene-apartment .scene-deco-apartment{opacity:1}
+.scene-corporate .scene-deco-corporate{opacity:1}
+
+/* ===== 3. 毛玻璃面板 ===== */
+.glass-panel{
+  background:rgba(250,247,242,0.75);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,0.3)
+}
+
+/* ===== 4. 主游戏界面 ===== */
+.game-header{flex-shrink:0;text-align:center;padding-bottom:10px;border-bottom:1px solid #e5ddd0}
+.game-header .top-row{display:flex;justify-content:space-between;align-items:center}
+.game-header h1{font-size:18px;color:#1a1a1a;font-weight:700}
+.game-header .subtitle{font-size:10px;color:#8b8173;letter-spacing:2px;margin-top:2px}
+.game-main{padding:16px;display:flex;flex-direction:column;min-height:0;flex:1;overflow-y:auto}
+
+.level-title{text-align:center;font-size:13px;color:#b8860b;margin-bottom:10px;font-weight:600;letter-spacing:1px}
+.status-bar{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.stat{background:#faf7f2;padding:3px 8px;border-radius:14px;font-size:10px;display:flex;align-items:center;gap:3px;border:1px solid #ede8de;color:#3d3d3d}
+.stat .icon{font-size:11px}
+.stat.money-up{color:#2d8a4e}
+.stat.money-down{color:#c0392b}
+
+/* ===== 5. 翻页内容区 ===== */
+.page-area{
+  flex:1;display:flex;flex-direction:column;cursor:pointer;
+  min-height:0;padding-bottom:8px
+}
+
+/* ===== 5a. 叙事页 ===== */
+.narrative-page{
+  flex:1;display:flex;flex-direction:column;justify-content:center;
+  animation:pageIn 0.35s ease
+}
+@keyframes pageIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.narrative-text{font-size:15px;line-height:2.2;color:#3d3d3d;padding:8px 0}
+.narrative-text p{margin-bottom:8px}
+.narrative-text strong{color:#b8860b}
+.narrative-text .year-badge{
+  display:inline-block;background:#c8a96e;color:white;padding:2px 10px;
+  border-radius:4px;font-size:11px;margin-bottom:10px;font-weight:600
+}
+
+/* 翻页指示器 */
+.page-footer{margin-top:auto;padding-top:12px;text-align:center}
+.page-arrow{display:inline-block;animation:bounce 1.2s infinite;font-size:16px;color:#c8a96e;opacity:0.7}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(5px)}}
+.page-counter{font-size:10px;color:#b8b0a4;margin-top:4px;letter-spacing:2px}
+.page-hint{font-size:9px;color:#c4bcb0;margin-top:6px;letter-spacing:1px}
+
+/* 悬念钩子 */
+.suspense-line{
+  font-size:11px;color:#b8860b;text-align:center;margin-top:10px;
+  font-style:italic;letter-spacing:1px;opacity:0.6
+}
+
+/* ===== 5b. 决策页 ===== */
+.decision-page{
+  flex:1;display:flex;flex-direction:column;justify-content:flex-start;
+  cursor:default;animation:pageIn 0.35s ease
+}
+.decision-scene{
+  background:#faf7f2;border-radius:14px;padding:16px;margin-bottom:14px;
+  border-left:3px solid var(--accent,#d4a844);font-size:14px;color:#3d3d3d;line-height:1.8
+}
+.choices{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.choice-btn{
+  background:#faf7f2;border:1px solid #ede8de;color:#3d3d3d;
+  padding:14px 16px;border-radius:12px;font-size:13px;cursor:pointer;
+  text-align:left;transition:all 0.2s;line-height:1.6;font-family:inherit
+}
+.choice-btn{animation:btnSlideIn 0.4s ease both}
+.choice-btn:hover{background:#c8a96e;border-color:#c8a96e;color:white;transform:translateX(4px)}
+.choice-btn:active{transform:translateX(4px) scale(0.97);transition:transform 0.06s ease}
+@keyframes btnSlideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes btnBounce{0%{transform:translateX(4px) scale(1)}40%{transform:translateX(4px) scale(0.95)}70%{transform:translateX(4px) scale(1.02)}100%{transform:translateX(4px) scale(1)}}
+.choice-btn .clabel{font-weight:600;margin-right:4px}
+
+/* 金点标记（真实路线视觉暗示） */
+.gold-dot{
+  display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:#d4a844;margin-right:4px;vertical-align:middle;
+  box-shadow:0 0 4px rgba(212,168,68,0.3);
+  animation:dotPulse 2s ease-in-out infinite
+}
+@keyframes dotPulse{
+  0%,100%{box-shadow:0 0 4px rgba(212,168,68,0.3)}
+  50%{box-shadow:0 0 8px rgba(212,168,68,0.6)}
+}
+
+/* ===== 5c. 结果页 ===== */
+.result-page{
+  flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  text-align:center;cursor:pointer;animation:resultPop 0.4s ease
+}
+@keyframes resultPop{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}
+.result-big{
+  font-size:28px;font-weight:800;line-height:1.3;margin-bottom:8px;
+  letter-spacing:2px;padding:0 8px
+}
+.result-big.good{color:#2d8a4e}
+.result-big.neutral{color:#3d3d3d}
+.result-big.bad{color:#c0392b}
+.result-detail{
+  font-size:13px;color:#6b6358;line-height:2;padding:0 12px;margin-bottom:8px
+}
+.result-detail strong{color:#b8860b}
+.result-sub{font-size:10px;color:#c4bcb0;margin-top:8px;letter-spacing:2px}
+
+/* ===== 5d. 章末总结页 ===== */
+.chapter-end-page{
+  cursor:default;animation:pageIn 0.35s ease
+}
+.chapter-end-page h3{font-size:14px;color:#b8860b;margin-bottom:10px;text-align:center;letter-spacing:1px}
+.wisdom-summary{margin-bottom:12px}
+.wisdom-card-mini{
+  background:#fffdf7;border-left:4px solid #c8a96e;
+  padding:11px 14px;border-radius:0 8px 8px 0;margin-bottom:6px;
+  font-family:"STZhongsong","SimSun","Songti SC",serif
+}
+.wisdom-card-mini .wc-title{font-size:11px;color:#b8860b;font-weight:600;margin-bottom:3px;letter-spacing:1px}
+.wisdom-card-mini .wc-body{font-size:12.5px;line-height:1.85;color:#5a4a32}
+.wisdom-card-mini .wc-body strong{color:#b8860b}
+
+/* 游戏提示 */
+.game-tip{background:#faf7f2;border-radius:10px;padding:10px 14px;margin-bottom:10px;border:1px solid #ede8de;font-size:12px;color:#6b6358;line-height:1.8;border-left:3px solid #c8a96e}
+.game-tip::before{content:'🎮 '}
+
+.chapter-end-btn{
+  background:#1b2838;color:white;border:none;padding:14px 0;border-radius:12px;
+  font-size:14px;cursor:pointer;width:100%;font-weight:600;transition:all 0.2s;
+  font-family:inherit;letter-spacing:2px;margin-top:8px
+}
+.chapter-end-btn:hover{background:var(--accent,#d4a844)}
+
+/* ===== 6. 章节目录 ===== */
+.chapter-dir-toggle{
+  cursor:pointer;font-size:18px;padding:4px 8px;border-radius:8px;
+  transition:background 0.2s;user-select:none;
+  background:none;border:none;font-family:inherit
+}
+.audio-toggle{margin-right:auto}
+.audio-toggle:hover{background:#ede8de}
+.chapter-dir-toggle:hover{background:#ede8de}
+.chapter-dir{
+  margin-top:10px;background:#faf7f2;border-radius:12px;border:1px solid #ede8de;
+  overflow:hidden;max-height:280px;overflow-y:auto;text-align:left
+}
+.chapter-dir-item{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  border-bottom:1px solid #ede8de;font-size:12px;cursor:pointer;
+  transition:background 0.2s;text-align:left;width:100%;background:none;
+  color:#3d3d3d;border:none;border-bottom:1px solid #ede8de;font-family:inherit
+}
+.chapter-dir-item:last-child{border-bottom:none}
+.chapter-dir-item:hover{background:#ede8de}
+.chapter-dir-item .status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.chapter-dir-item .status-dot.done{background:#2d8a4e}
+.chapter-dir-item .status-dot.current{background:#c8a96e;box-shadow:0 0 4px #c8a96e}
+.chapter-dir-item .status-dot.locked{background:#d5cfc5}
+.chapter-dir-item .dir-title{flex:1;text-align:left}
+.chapter-dir-item .dir-title small{display:block;font-size:9px;color:#b8b0a4}
+
+/* ===== 7. 选择罗盘 ===== */
+.compass-container{display:flex;justify-content:center;margin:10px 0 16px}
+.compass-container svg{width:100%;max-width:260px;height:auto}
+.compass-details{background:#faf7f2;border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid #ede8de;line-height:1.8}
+.compass-dominant{font-size:14px;margin-bottom:8px;color:#3d3d3d}
+.compass-desc{font-size:12px;color:#6b6358;margin-bottom:8px;font-style:italic}
+.compass-balance{font-size:12px;color:#6b6358;padding-top:8px;border-top:1px solid #e5ddd0}
+.compass-dim-bar{display:flex;gap:6px;margin-top:8px}
+.compass-dim-bar-item{flex:1;text-align:center}
+.compass-dim-bar-item .bar-label{font-size:10px;color:#8b8173;margin-bottom:2px}
+.compass-dim-bar-item .bar-track{height:6px;background:#ede8de;border-radius:3px;overflow:hidden}
+.compass-dim-bar-item .bar-fill{height:100%;border-radius:3px;transition:width 0.6s ease}
+.compass-dim-bar-item .bar-val{font-size:9px;color:#6b6358;margin-top:2px}
+.bar-adv{background:#ff6b35}
+.bar-pra{background:#4a90d9}
+.bar-gua{background:#e74c8a}
+.bar-pro{background:#f0c040}
+
+.destiny-section{padding:12px;margin-bottom:12px;border-radius:12px;border:1px solid #ede8de}
+.destiny-section .ds-title{font-size:13px;color:#b8860b;font-weight:600;margin-bottom:8px}
+.destiny-markers{display:flex;gap:6px;flex-wrap:wrap}
+.destiny-marker{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid #ede8de;background:#faf7f2}
+.destiny-marker.hit{border-color:#2d8a4e;background:#e6f7ed}
+.destiny-marker.miss{border-color:#d5cfc5}
+@keyframes pulseMark{0%,100%{box-shadow:0 0 0 0 rgba(200,169,110,0.4)}50%{box-shadow:0 0 0 6px rgba(200,169,110,0)}}
+
+/* ===== 8. 终章总结 ===== */
+.review-section{background:#faf7f2;border-radius:14px;padding:16px;margin-bottom:12px;border:1px solid #ede8de}
+.review-section h3{font-size:14px;color:#b8860b;margin-bottom:12px}
+.wisdom-list{list-style:none;counter-reset:wisdom}
+.wisdom-list li{
+  counter-increment:wisdom;padding:8px 0;border-bottom:1px solid #ede8de;
+  font-size:12px;line-height:1.7;color:#3d3d3d;display:flex;gap:10px;align-items:flex-start
+}
+.wisdom-list li:last-child{border-bottom:none}
+.wisdom-list li::before{
+  content:counter(wisdom);background:#c8a96e;color:white;
+  width:20px;height:20px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:1px
+}
+.choice-history{background:#ffffff;border-radius:8px;padding:10px;margin-bottom:8px;font-size:12px;color:#6b6358;line-height:1.7}
+.choice-history .ch-level{color:#b8860b;font-weight:600;font-size:12px;margin-bottom:3px}
+.choice-history .ch-choice{font-size:11px;color:#3d3d3d}
+.choice-history .ch-money{font-size:11px;font-weight:600}
+.money-chart{display:flex;align-items:flex-end;gap:3px;height:50px;padding:6px 0;margin-bottom:10px}
+.money-chart .bar{flex:1;background:linear-gradient(to top,#c8a96e,#e0cfa0);border-radius:2px 2px 0 0;min-height:3px;transition:height 0.5s ease}
+.money-chart .bar.negative{background:linear-gradient(to top,#c0392b,#e57373)}
+.end-screen{text-align:center;padding:24px 16px}
+.end-screen .end-emoji{font-size:48px;margin-bottom:14px}
+.end-screen h2{font-size:20px;margin-bottom:10px;line-height:1.5;color:#1a1a1a}
+.end-screen .end-stats{display:flex;justify-content:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.end-screen .end-stat{background:#faf7f2;padding:10px 14px;border-radius:12px;border:1px solid #ede8de;text-align:center;flex:1;min-width:80px}
+.end-screen .end-stat .val{font-size:18px;font-weight:700;color:#1a1a1a}
+.end-screen .end-stat .val.positive{color:#2d8a4e}
+.end-screen .end-stat .val.negative{color:#c0392b}
+.end-screen .end-stat .label{font-size:10px;color:#8b8173;margin-top:3px}
+.end-desc{font-size:13px;color:#6b6358;line-height:2;margin-bottom:20px;text-align:left;white-space:pre-line}
+.end-desc strong{color:#b8860b}
+.rank-badge{display:inline-block;padding:8px 20px;border-radius:20px;font-size:16px;font-weight:700;margin:12px 0;letter-spacing:2px}
+.restart-btn{
+  background:#faf7f2;border:1px solid #c8a96e;color:#b8860b;
+  padding:12px 30px;border-radius:12px;font-size:14px;cursor:pointer;
+  transition:all 0.2s;font-weight:600;font-family:inherit
+}
+.restart-btn:hover{background:#c8a96e;color:white}
+
+/* ===== 悬念页（下集预告） ===== */
+.cliffhanger{
+  text-align:center;padding:4px 0;margin-top:0
+}
+.cliffhanger .ch-sep{
+  width:80px;height:1px;background:#c8a96e;margin:0 auto 14px
+}
+.cliffhanger .ch-label{
+  font-size:10px;color:#b8860b;letter-spacing:6px;font-weight:600;margin-bottom:12px
+}
+.cliffhanger .ch-next-title{
+  font-size:20px;font-weight:700;color:#1b2838;line-height:1.3
+}
+.cliffhanger .ch-core{
+  font-size:32px;font-weight:800;color:#d4a844;margin:6px 0 2px;letter-spacing:-1px
+}
+.cliffhanger .ch-tagline{
+  font-size:11px;color:#8b8173;letter-spacing:2px
+}
+.cliffhanger .ch-desc{
+  font-size:13px;color:#6b6358;line-height:2;margin:12px 0;font-style:italic
+}
+.cliffhanger .ch-cta{
+  display:inline-block;background:#1b2838;color:white;padding:10px 28px;
+  border-radius:20px;font-size:13px;font-weight:600;letter-spacing:3px;margin:8px 0 6px
+}
+.cliffhanger .ch-footnote{
+  font-size:9px;color:#c4bcb0;letter-spacing:1px;margin-top:10px
+}
+.ch-final-msg{
+  font-size:13px;color:#6b6358;line-height:2;margin:12px 0
+}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:480px){
+  body{padding:12px}
+  .book-cover{padding:32px 20px 28px}
+  .book-title{font-size:30px}
+  .mood-word{font-size:22px}
+  .part-label{font-size:13px}
+  .start-btn{padding:10px 10px;font-size:12px}
+  .continue-btn{padding:10px 10px;font-size:12px}
+  .btn-row{gap:6px}
+  .cover-spacer{min-height:10px}
+  .cover-waist{padding:8px 10px 8px}
+  .cover-waist .w-line1{font-size:10px}
+  .cover-waist .w-arc{font-size:9px}
+  .cover-waist .w-line2{font-size:9px}
+  .game-main{padding:12px}
+  .narrative-text{font-size:14px}
+  .result-big{font-size:22px}
+  .choice-btn{padding:12px 14px;font-size:12px}
+  .wisdom-card-mini{padding:8px 10px}
+  .end-screen .end-stats{gap:8px}}
+</style>
+<script>window.__GAME_DATA__ = {"part": 1, "title": "广告江湖", "subtitle": "第1-5章", "tagline": "化工大学生，月薪300的广告业务员", "price": 0, "theme_color": "#faf7f0", "accent_color": "#e67e22", "core_number": "野蛮生长", "mood": "从零起步，希望感", "chapters": [{"chapter": 1, "title": "第1章：初入广告圈 — 化工大学生的野蛮入行", "scenes": ["办公室"], "narrative": ["1994年的武汉，秋风萧瑟。我，一个化工大学的应届毕业生，满怀憧憬地冲进了人才市场。放眼一望，黑压压的全是求职者，各大企业的摊位前人满为患。我拿着简历，一家一家地递，心里盘算着：\"我这化工专业，怎么也能找个对口的工作吧？\"", "可现实给我当头一棒。整个招聘现场，针对化工专业的岗位只有一家，而且只招一个人！我排在那条长队里，看着前面那些名校毕业的研究生、博士生，再看看自己——一个普通本科应届生，专业学问比不过人家，心气儿也比不过人家。轮到我把简历递上去，招聘人员连眼皮都没抬，随手就把简历扔进了旁边的废纸堆里。", "\"小伙子，你的学校我们没听过，下一个。\"", "那一刻，我感觉脸上火辣辣的。出了人才市场，我站在马路边上，看着来来往往的车流，心里只有一个念头：**得，赶紧转行要紧。**", "从此，我踏上了一条曲折得不能再曲折的应聘之路。我投过销售，人家说我没有经验；我投过行政，人家说我不是相关专业；我投过助理，人家说我不够细心。屡战屡败，屡败屡战。但我这人有个特点——**猛打猛冲，绝不认怂。**", "有一天，我在报纸上看到一家市场类报社招编辑，心里一动。虽然我没学过新闻，但我在大学办过校刊，写过文章，怎么着也算是有点底子吧？我不管三七二十一，拥上前去。", "招聘现场，一个戴着金丝眼镜的中年男人坐在桌子后面，面前堆着一摞简历。他抬头看了我一眼：\"什么专业？\"", "\"化工。\"", "\"化工？\"他挑了挑眉，\"我们这是报社，你化工专业来凑什么热闹？\"", "\"我对媒体有热情，我在大学办过校刊——\"", "他摆摆手，打断了我的话：\"编辑已经招满了。广告业务愿意干不？\"", "我想都没想：\"**愿意！干啥都成！**\"", "那时候的我，已经不在乎职位了，只要有份工作就行。面试官——后来我才知道他姓杨，是广告部老总——不动声色地问道：\"你认为拉广告的诀窍是什么？\"", "我脑子一热，脱口而出：\"**像袁世凯一样，见人说人话，见鬼说鬼话！**\"", "杨总愣了一下，随即哈哈大笑：\"好，等通知吧。\"", "不到10分钟的面试，就把我痛快地打发走了。但我心里没底——这句话到底是加分还是减分？我只能听天由命。", "三天后，电话响了。报社通知我被录用了！", "再次见到杨总，是在广告部的办公室里。他正低头看文件，见我进来，从抽屉里拿出一个东西：\"小伙子，你好粗心，把学生证丢下不管了？\"", "我一看，正是我的学生证。但我心里清楚——**那不是粗心，是故意。**", "\"不是粗心，是故意。\"我坦诚相告。", "杨总来了兴趣：\"哦？为啥？\"", "\"我故意扔下学生证，取证件时还有机会再见到考官。反正第一次面试没发挥好，说不定已经被刷掉了，那说话就随便些。我想再见到您，多听听意见和建议，为下次面试做准备。哪怕这次不行，我也想知道哪里不行，下次好改进。\"", "杨总听完，眼睛亮了起来：\"呵呵，你这家伙成啊，心思够缜密！好，积极要求上进，是棵苗儿。但你一没经验，二无专业，更要珍惜机会啊。广告发财机会多的是，只要努力，有你笑的那一天！\"", "杨总的谆谆教导很让我受用，那一刻，我感觉自己像是被点燃了一样。", "印象极深刻，当年跟我一同进报社当广告业务员的，**一共47人**。大办公室里一片闹哄哄的景象。培训两天，正式上岗。报社考核森严，每个人月度销售任务5万，提成按业绩20%计，底薪300块，两个月累计没完成8万的，立刻开路！", "那时候我根本不懂广告，跟A3白纸相仿。什么是通栏？什么是半版？什么是CI？什么是VI？一概不知。自己真着了大急，一边找书充电，一边请教办公室里的老业务员。可老业务员哪有空教我？他们都忙着自己的客户呢。", "第一个月过去了，我**颗粒无收**。一张单子都没签成。每天打了无数个电话，不是被拒绝就是被挂断；跑了无数家公司，不是在门口被拦下就是进去见不到决策人。月底，一封警告信放到了我的桌上：", "\"XXX同志，入职第一个月未完成基本考核指标，现予以书面警告。如下月仍未达标，将予以辞退处理。\"", "我盯着那封警告信看了半天，然后——**随手撕个粉碎**。", "\"去你的吧！老子不会走，老子要成功！\"我把碎纸片扔进了垃圾桶。", "经过第一个月的摸索和实践，我忽然顿悟了。那盲目打电话、茫然拜访客户的行动，根本救不了我于水火！武汉的广告公司成千上万，我每天像无头苍蝇一样乱撞，撞到最后累个半死，一单不成。问题出在哪里？**出在选择上。**", "只有选择准潜在客户，天天拜访，才有成功的希望。", "于是我搞来很多同城报纸，查看报上各类广告，最后把目光锁定在一家武汉制鞋公司。那家公司卖的叫\"必清神鞋\"，是一种带保健功能的皮鞋，他们刚来武汉，急于打开市场。", "从打第一通电话开始，我就算驻扎在他们分公司了。"], "decisions": [{"scene": "面试时，杨总问\"你认为拉广告的诀窍是什么？\"", "choices": [{"label": "A", "text": "像袁世凯一样，见人说人话，见鬼说鬼话！", "result": "杨总哈哈大笑，觉得你虽然答得另类但思维活跃。你成功获得录用。", "type": "real", "money": 300}, {"label": "B", "text": "我觉得关键是勤奋，多打电话多跑客户，量变产生质变", "result": "杨总皱了皱眉：\"勤奋？我要的是方法，不是蛮力。\"他合上简历看了你一眼，\"不过你倒是老实。这样吧，给你一个月试用期，底薪150，开单了再转正。\"你咬咬牙答应了——有总比没有强。", "type": "fiction", "money": 0}, {"label": "C", "text": "我认为要建立长期客户关系，先做朋友再做业务", "result": "杨总点点头，若有所思：\"做朋友没问题，但做业务光交朋友可不够。\"他提笔在简历上写了几个字，递给你，\"行，去广告部报到吧。\"你被分配到郊区的一个片区，客户资源差很多。", "type": "fiction", "money": 200}]}, {"scene": "面试后学生证的问题。你故意留下学生证，杨总再次问起时，你该如何应对？", "choices": [{"label": "A", "text": "坦诚相告——说自己是为了创造二次见面机会，打听不录用的原因，为下次面试做准备", "result": "杨总欣赏你的心思缜密和积极上进，你在他心里留下深刻印象，后续得到更多指导和关照。", "type": "real", "money": 0}, {"label": "B", "text": "谎称确实是紧张忘记了", "result": "你支支吾吾地说是一时着急忘了。杨总笑了笑没再追问，把学生证还给了你。你顺利入职，但杨总对你的印象止步于\"一个普通的年轻人\"，后续分配给你的客户资源也一般。", "type": "fiction", "money": 0}, {"label": "C", "text": "半开玩笑地说\"我这是学姜太公钓鱼，愿者上钩\"", "result": "杨总愣了一下，随即哈哈大笑：\"你小子还挺会开玩笑。\"虽然蒙混过关了，但杨总觉得你油嘴滑舌不够踏实，入职后被分配到最难啃的区域，客户全是小商户。", "type": "fiction", "money": 0}]}, {"scene": "第一个月业绩为零，收到警告信。", "choices": [{"label": "A", "text": "随手撕毁警告信，发誓下个月一定要成功", "result": "激发破釜沉舟的决心，你冷静分析失败原因，开始研究如何精准定位潜在客户。第二个月找到\"必清神鞋\"突破口。", "type": "real", "money": 20000}, {"label": "B", "text": "默默接受，开始担心被辞退，同时继续沿用第一个月的方法拼命打电话", "result": "你慌了，开始疯狂打电话、跑客户，但方向错了越努力越糟糕。第二个月你只签了一单200块的分类广告，离5万考核差得太远。月底，辞退信放在了你的桌上。你收拾东西走出报社，站在路边发愣——但你不甘心，决定先找个兼职干着，再找机会杀回来。", "type": "fiction", "money": -300}, {"label": "C", "text": "拿着警告信去找杨总求情，希望能再宽限一个月", "result": "你硬着头皮敲开杨总的门，把警告信放在他桌上：\"杨总，再给我一次机会。\"杨总看了你一眼，叹了口气：\"行吧，下个月再完不成，我也保不住你了。\"你松了一口气，但也因为这次\"求情\"，杨总对你的评价从\"有潜力\"降到了\"需要盯着\"。", "type": "fiction", "money": 3000}]}, {"scene": "第一个月失败后，你选择第二个目标客户的方法。", "choices": [{"label": "A", "text": "搞来很多同城报纸，分析各类广告，寻找刚来武汉急于打开市场的新客户", "result": "发现\"必清神鞋\"这一优质目标，成功拿下人生第一个大单。", "type": "real", "money": 5000}, {"label": "B", "text": "继续随机拜访，扩大覆盖面", "result": "你继续每天扫街拜访，见客户就推销。一个月下来跑了上百家公司，磨破了两双鞋，终于签了几单千元级的小广告。虽然没拿到大单，但好歹保住了工作，在报社里不咸不淡地混着。", "type": "fiction", "money": 500}, {"label": "C", "text": "专门挑大品牌大客户下手，直接找知名企业", "result": "你把目标锁定在武汉国贸附近的大企业，觉得要做就做大的。但你一个刚入行的新人，连前台那关都过不去。一个月下来颗粒无收，还被几个公司的保安记住了长相。杨总看你实在不行，把你调到了郊区办事处，变相降级。", "type": "fiction", "money": -2000}]}], "wisdom": ["**心法1：面试技巧——故意留下学生证创造二次见面机会。**这体现了\"凡事多走一步\"的思维方式。在竞争中，多一个被看见的机会，就多一分胜算。", "**心法2：面试回答问题要走心。**\"见人说人话，见鬼说鬼话\"虽然听起来不正经，但比\"勤奋\"\"努力\"这类标准答案更能打动面试官，因为它体现了对人性的洞察。", "**心法3：新人入行最重要的是快速找到正确方法。**盲目打电话和茫然拜访不能救你于水火——选择准潜在客户天天拜访才是正道。选择比努力更重要。", "**心法4：面对绝境要有破釜沉舟的勇气。**撕毁警告信不是冲动，而是向自己宣战——要么成功，要么滚蛋，没有中间选项。这种背水一战的决心往往是转机的开始。"], "game_tip": ""}, {"chapter": 2, "title": "第2章：第一桶金 — 必清神鞋与10万大单", "scenes": ["办公室"], "narrative": ["选定\"必清神鞋\"作为目标后，我没有急着上门谈广告，而是先做了一件事——**打电话**。", "第一次打电话，我直接打到他们武汉分公司，说要找负责人谈广告投放。前台小姑娘冷冰冰地说：\"我们不做广告。\"啪，电话挂了。", "第二天再打，前台记住了我的声音：\"你怎么又打来了？我说了我们不做广告。\"又是啪的一声。", "第三天，我换了个策略。不再说广告，而是说\"我是消费者，想了解一下你们的产品\"。前台的态度明显缓和了，告诉了我分公司的地址。", "第四天，我骑着那辆破自行车——花120块钱从二手市场淘来的28大杠——穿过了大半个北武汉，来到了他们位于三环线边上的分公司。进门一看，分公司不大，七八个员工，负责人是个三十多岁的男人，姓赵。", "\"赵总，我是XX报社的小雨，想跟您聊聊广告投放的事儿——\"", "\"哦，广告啊，我们现在不考虑，谢谢。\"赵总头也不抬。", "我没走。我在旁边的沙发上坐了下来，从包里掏出一本杂志，装作看书的样子。中午时分，员工们纷纷出去吃饭，赵总也准备起身。我赶紧凑上去：\"赵总，您去哪儿吃？我知道附近有一家不错的面馆，我请您？\"", "赵总愣了一下，随即摆摆手：\"不用不用，我就在楼下随便吃点。\"", "\"那正好，我也去楼下，一起？\"", "就这样，第一顿饭吃上了。饭桌上我没谈广告，只聊武汉的风土人情、武汉的美食、足球联赛。赵总发现我虽然年轻，但挺会说话，态度慢慢缓和了。", "从那天起，**我每天必到**。除了推介报纸，就是陪聊。聊得多了，我发现赵总喜欢下象棋，而且棋瘾不小。好，我大学期间也是象棋高手，正好派上用场。每天中午，我和赵总杀两盘，边下边聊，关系越来越铁。", "后来我们又学会了打桥牌。我、赵总、还有分公司的两个副总，四个人凑一桌。我牌打得不错，而且特别会察言观色，知道什么时候该让赵总赢，什么时候该展示自己的实力。一来二去，赵总对我越来越信任。", "有一天，下完棋，赵总忽然说：\"小雨，你小子不错，挺招人喜欢的。我跟你说实话，我们做不做广告，我说了不算，得大老板点头。大老板过两天来武汉考察市场，住在江汉饭店。你要是有本事，我可以安排你见一面。\"", "我心里咯噔一下——**机会来了！**", "到了见老板的那天，我起了个大早。那件唯一像样的白衬衫洗得笔挺，皮鞋擦得锃亮。我提前一个小时就来到了江汉饭店，在大堂里等了又等。眼看约定时间过了，老板还没现身。我在老板房间门外足足等了2个小时，期间无数次想敲门，又无数次把手缩了回来。", "\"万一老板在休息呢？万一老板在开会呢？\"我坐立不安，在大堂里转圈圈。", "就在我几乎要放弃的时候，门开了。一个五十多岁、穿着考究的男人走了出来，身后跟着两个助理。赵总赶紧上前介绍：\"王总，这就是我跟您提过的，XX报社的小雨。\"", "王总上下打量了我一眼：\"哦，就是你小子天天缠着我们赵总下棋打牌？\"", "我有点尴尬：\"王总，我那是跟赵总学习棋艺呢。\"", "王总笑了：\"行了，进来吧，给你15分钟。\"", "进房间后，我没有急着谈广告。我先从包里拿出一份精心准备的资料——那是我在过去一个月里，对武汉皮鞋市场做的调查分析。哪些品牌在投广告、投在什么版面、效果如何、消费者对保健鞋的认知度如何……一清二楚。", "王总本来只是敷衍地翻着，翻着翻着，手停下来了。", "\"这些数据你哪儿来的？\"", "\"我自己跑的。我跑了武汉二十多家商场，采访了上百个消费者，还分析了过去半年报纸上所有皮鞋广告的投放效果。\"", "王总抬起头，认真地看着我：\"你小子有点意思。别的广告业务员来了就是吹，吹得天花乱坠。你倒好，先给我做市场调研？\"", "\"王总，我觉得做广告不是忽悠，是帮客户解决问题。您的产品好，但在武汉知名度不够，我得先知道问题出在哪儿，才能帮您找到最好的投放策略。\"", "王总沉思片刻，转头对赵总说：\"老赵，这小子靠谱。你配合他，先投十万试试效果。\"", "**十万！**", "当赵总把合同递给我的时候，我的手都在抖。提成20%，那就是**两万块**！1994年的武汉，普通人平均工资才1000多块，我两个月的提成就能顶别人一年的年薪！", "签下合同的那一刻，我感觉自己的心脏要跳出来了。出了江汉饭店，我站在大马路上，看着来来往往的车流，眼眶有点湿润。第一个大单，就这样拿到了。", "如果说失败是成功的妈，那成功就是他爹！我心理清楚，首仗胜利是个偶然——我根本不会广告策划，也不熟悉报刊广告，纯属下蛮力和运气好的缘故。如果今后想在报社成大腕，就必须精通广告业务。", "拿着那两万块提成，我做的第一件事就是买了一台**西门子手机**——8000多块，一个1斤多重的大砖头。但在当时，这简直是身份的象征。我特意醒目地挂在腰间，走起路来都感觉飘飘然。", "但这只是开始。", "有美妙前景刺激，我更加玩命。白天骑辆破自行车，围着武汉疯跑，必须完成每天拜访8个客户的目标任务。北方数九寒冬的嗖嗖冷风，简直要把我身子吹透。每次傍晚回到报社，头等重要的事情是使劲抱住暖气片，缓半小时才能开口说话。", "晚上吃完，就在办公室学广告。我找来了所有能找的广告书籍，《现代广告学》《广告策划》《营销管理》……一本一本啃，一边啃一边记笔记。甚至把行李从家里直接搬进报社破宿舍，就是为方便多学。那间宿舍冬冷夏热，冬天没有暖气，我裹三层被子照样冻得哆嗦。但我咬着牙坚持——**半年后，同期试水的47个业务员，只剩我小哥一个。**"], "decisions": [{"scene": "被必清神鞋分公司前台多次拒绝后，你的下一步策略是？", "choices": [{"label": "A", "text": "换策略，先以消费者身份获取信任，再慢慢渗透", "result": "成功获得分公司地址，为后续上门拜访铺平道路。", "type": "real", "money": 0}, {"label": "B", "text": "直接找上门，强行要求见负责人", "result": "你直接冲到必清神鞋分公司门口，说要找负责人谈广告。前台小姑娘被你吓了一跳，叫来了保安。你连门都没进去，还被打上了\"纠缠型销售\"的标签，后面再打电话过去直接被拉黑了。", "type": "fiction", "money": -100}, {"label": "C", "text": "放弃这个客户，寻找更容易突破的目标", "result": "你想了想，觉得这个客户太难搞，还不如换一个。你放弃了必清神鞋，转头去找其他客户。但后来你听说，另一个同事接手了必清神鞋，签了一笔不小的单子——你懊悔不已。", "type": "fiction", "money": -800}]}, {"scene": "在分公司，你每天陪赵总下棋打牌，但广告的事始终不提。", "choices": [{"label": "A", "text": "先成为朋友，建立信任关系，等时机成熟再谈业务", "result": "赵总被你的真诚打动，主动为你引荐大老板。", "type": "real", "money": 0}, {"label": "B", "text": "每次下棋后都提一下广告的事，让他知道你来是有目的的", "result": "每次下完棋，你都会\"顺便\"提一句广告的事。刚开始赵总还客气地应几声，后来他看你每次都有目的，就不怎么理你了。再约他下棋，他总是推说忙。你的突破口还没打开，就自己把路堵死了。", "type": "fiction", "money": 0}, {"label": "C", "text": "直接跟赵总摊牌，说\"我天天来就是为了广告，您给个痛快话\"", "result": "你忍不住了，在一次下棋时直接摊牌：\"赵总，我天天来陪您，就是为了广告的事。您给个痛快话吧。\"赵总脸色一沉，放下棋子：\"年轻人，做业务不是这么做的。\"他起身走了，之后你再也约不到他。", "type": "fiction", "money": 0}]}, {"scene": "在江汉饭店见大老板，你已经等了2个小时。", "choices": [{"label": "A", "text": "继续等待，无论如何都要见到老板", "result": "成功见到王总，用市场调研报告打动对方，签下10万大单。", "type": "real", "money": 0}, {"label": "B", "text": "等了一个小时后放弃，改天再来", "result": "你在江汉饭店大堂等了一个小时，赵总还没出来。你看了看手表，心里盘算着下午还有别的拜访，就留了个纸条走了。但你不知道的是，王总那天因为会议延迟，恰好在你走后的15分钟出来了。赵总看着你的纸条摇了摇头，机会就这样错过了。", "type": "fiction", "money": -200}, {"label": "C", "text": "不耐烦地敲门催促", "result": "你在门外等了两个半小时，实在忍不住了，抬手敲了门。开门的是王总的助理，一脸不耐烦：\"你谁啊？王总在开会，谁让你上来的？\"你被骂了一顿，灰溜溜地下了楼。赵总知道后也很不高兴——你把他的老板得罪了。", "type": "fiction", "money": -500}]}, {"scene": "见大老板王总，15分钟的宝贵时间里，你该怎么做？", "choices": [{"label": "A", "text": "先不直接谈广告，而是展示自己做的市场调研报告，帮客户分析问题", "result": "王总被你的专业和用心打动，当场决定投10万。", "type": "real", "money": 20000}, {"label": "B", "text": "直接推销报纸的优势——发行量大、读者群高端、折扣优惠", "result": "你抓住机会，开始滔滔不绝地介绍自己报纸的发行量有多大、读者群有多高端、折扣有多优惠。王总听了三分钟，打断你：\"你说的这些，别的业务员都说过了。\"他礼貌地站起来，\"行了，我还有会，你先回去吧。\"赵总在旁边叹了口气——机会让你自己说没了。", "type": "fiction", "money": 0}, {"label": "C", "text": "大打感情牌，说自己刚入行多么不容易，请王总照顾", "result": "你开始讲述自己有多不容易，刚入行、没资源、第一个月差点被辞退……希望王总能\"照顾\"一下。王总面无表情地听完，说了一句：\"小同志，我做生意不是做慈善。你的产品能帮我赚钱，我就投；不能，你说破天也没用。\"你哑口无言。", "type": "fiction", "money": 0}]}, {"scene": "拿到2万提成后，你如何选择后续行动？", "choices": [{"label": "A", "text": "花8000块买西门子手机，继续疯狂投入工作，每天拜访8个客户，同时刻苦学习广告知识", "result": "你在报社迅速崛起，47人中脱颖而出。", "type": "real", "money": -8000}, {"label": "B", "text": "把2万块存起来，继续按部就班地工作", "result": "你把2万块提成全部存进了银行，心里踏实了不少。接下来的日子你继续按部就班地跑客户，没有花8000块买手机。但你发现，其他同行都有手机随时联系客户，你还在靠传呼机回电话，好几次因为回复不及时被客户抱怨。业务发展比预想中慢了不少。", "type": "fiction", "money": 20000}, {"label": "C", "text": "拿提成去请客吃饭、潇洒消费，享受人生", "result": "拿到2万块提成那天，你叫上了一帮朋友去饭店大吃大喝，还请他们去卡拉OK唱歌。一个月下来，2万块花得精光。更糟糕的是，这个月你沉迷于享受，客户维护松懈了，几个老客户开始流失。", "type": "fiction", "money": -15000}]}], "wisdom": ["**心法1：销售的最高境界是先做朋友再做业务。**每天必到、陪聊、下棋、打牌——用真诚和耐心打动客户。客户买的不只是你的产品，更是你这个人。", "**心法2：不要急于谈业务，先免费为客户创造价值。**帮客户做市场调研、分析竞品、发现问题——当你为客户创造的价值超过广告本身时，签单就是水到渠成的事。", "**心法3：首单成功后要清醒认识到自己的不足。**成功需要实力，不能只靠蛮力和运气。要把偶然的成功转化为必然的持续成功。", "**心法4：气场是谈出来的，也是\"装\"出来的。**8000块的西门子大砖头在当时是稀罕物，挂在腰上就是身份的象征。适当的\"面子工程\"能提升客户对你的信任度。", "**心法5：拜访量定生死。**每天必须完成8个客户的拜访目标，即使在数九寒冬也要坚持。销售是体力活，更是意志力的较量。"], "game_tip": ""}, {"chapter": 3, "title": "第3章：攻心为上 — 红牛60万大单与销售状元的崛起", "scenes": ["办公室"], "narrative": ["1995年，泰国红牛饮料大举来武汉，据说准备拿**8000万广告费**砸开市场。这在当时广告圈里简直是个轰动新闻，整个武汉媒体圈都炸开了锅。", "无数媒体蜂拥而至，连我们社长、广告老总都亲自披挂上阵，虎口夺食去了。大办公室里电话声此起彼伏，所有人都在打听红牛的联系方式，每个人都想从这8000万中分一杯羹。", "只有我**按兵不动**。", "不是不想动，而是没法动。社长身居高位，广告折扣和配送资源自有优势，他的出面力度不是我一个小业务员能比的。广告老总手里掌握着报社最好的客户资源，他出面谈，我连边都沾不上。我凭什么跟领导抢客户？", "**我愿意当绿叶？屁话。**", "我像花豹趴在大树上一样，在等待树下路过的羚羊。当然，这需要耐心和机遇。", "三个月过去了。报社谁也没搞来红牛。看着红牛广告铺天盖地地在各大权威媒体上反复投放，大家全泄气了。社长无功而返，广告老总铩羽而归，其他业务员更是连红牛的门朝哪开都不知道。办公室里一片唉声叹气。", "**但我没有泄气。**", "这三个月里，我每天都在做一件别人不屑于做的事——**搜集整理红牛的广告**。每天买《武汉晚报》《楚天都市报》等各大报纸，把红牛的广告剪下来，贴在本子上，认真做笔记，写心得体会。我分析他们的投放策略、版面选择、广告创意、投放频率。", "终于有一天，我发现了一个**致命的错误**！", "红牛是一种具有提神醒脑的功能性饮料。那篇广告的画面是一个白领小伙儿喝完红牛，开始跨栏奔跑，以表现活力充沛。奔跑我没意见，但他的姿势有问题——**他抬左胳膊应该迈右腿，但他是举左胳膊抬左腿，跟小狗跑一样，行话叫\"跑顺\"了。**", "这个错误，在广告圈看来或许是个小问题。但在我看来，这是**天赐良机**。", "我心头嘿嘿一乐，抄起电话，打到红牛广告代理公司的媒介部。据说那家广告公司大老板的胞妹是央视某大牌主持，有这层人脉，他们才拿下红牛的广告代理权。", "电话接通了。接听的是一位女性，声音干练。", "\"您好，我是XX报社的，今天看到《武汉晚报》上红牛的广告，发现一个小小的错误……\"我没有开门见山报出自己的身份，只是直入主题。", "对方一听，语气立刻紧张起来：\"什么错误？\"", "\"广告里那个跨栏奔跑的小伙子，跑顺了。举左胳膊抬左腿，这不协调。虽然不是什么大问题，但如果被竞争对手抓住，可能会成为攻击的把柄。毕竟红牛是功能性饮料，讲究的就是专业和精准，广告画面也应该体现这种严谨。\"", "电话那头沉默了几秒，然后传来一个声音：\"您好，我是媒介总监芳总。您说的这个问题，我们确实没注意到。您能详细说说吗？\"", "芳总听说自己广告居然有这等错误，忙找出报纸查看，发现果真如此。她对我自然很是感谢。", "我趁机自报家门：\"芳总，我是XX报社广告部的小雨。其实我一直很关注红牛的投放策略，有一些想法和建议，不知道能不能上门跟您当面聊聊？\"", "\"好啊，明天下午三点，你过来吧。\"", "第二天，我提前半小时到了他们公司。芳总从办公室走出来那一刻，我差点没站稳——**她真的太美了**。不是一般意义上的美，是那种成熟女性特有的迷人气质，举手投足间透着优雅和自信。幸好那时我情窦未开，处男身份，所以表现还算正常，没有露出猪哥相。", "进了会议室，我没有急着推销报纸。相反，我把过去三个月搜集整理的红牛在平面媒体上的投放策略做了一个完整的总结报告——包括投放频次、版面选择、竞品对比、效果评估，以及我的改进建议。", "\"芳总，我分析了红牛过去半年的投放情况，发现几个问题。第一，过度依赖晚报，缺少早报覆盖；第二，版面选择偏保守，缺少创新形式；第三，缺少与消费者的互动环节……\"", "芳总听得眼睛越来越亮。她马上把我介绍给公司的策略总监苏总。苏总也是行家，看了我的分析报告，连连点头。", "\"小雨，你这份报告做得比我们的内部总结还细致。你小子是个人才。\"", "苏总和芳总一商量，决定把我引见大老板。一个下午，我从一个小业务员，连升三级，见到了广告代理公司的最高决策人。", "**半个月后，我签下60多万红牛大单，轰动报社。**", "红牛也成为我10大客户之一。作为奖励，我花8000多块买了台西门子手机——那个1斤多重的大砖头，但在当时也算稀罕物。我故意醒目地挂在腰间，着实风光了一阵。", "但这单给我最大的启发不是钱，而是一个**销售哲学**：", "拉广告，首先得为客户利益着想。**先免费为他做点有意义的事儿，人家才对你感兴趣。** 如果开篇就谈生意，十之八九都要谈崩。因为客户们在大批广告人的强力反复熏陶下，都有一颗冷漠的心，早就油盐不进啦。", "当年我爆冷门，新晋成为报社广告销售状元，提成近百万。有人嫉妒，有人羡慕，还有人在背后下绊子——偷我的客户通讯录，跟客户告阴状，故意低价抢客户……总之，无数下三烂招数都能在斗争中涌现。", "但我有我的**杀手锏**。", "三国马谡在诸葛亮南征孟获时，曾进言：**\"攻心为上，攻城为下；心战为上，兵战为下。\"** 每到周五下午，我专心守在电话机旁，挨个给客户打传呼：", "\"**祝您周末愉快！XX报社小雨。**\"", "就这么简单的一句话，没有广告，没有推销，就是一句祝福。半年下来，客户变朋友。这不是三言两语就能离间成功的。", "有一次，一个新来的业务员想撬我的一个大客户。他报价比我低15%，还承诺给客户回扣。客户接到他的电话后，直接回了一句：\"你谁啊？我认识你吗？我只认小雨。你报价再低也没用。\"", "那一刻，我知道我的**攻心术**奏效了。"], "decisions": [{"scene": "红牛8000万广告招标，全报社都在疯狂争夺，连社长和老总都亲自出马了。", "choices": [{"label": "A", "text": "按兵不动，暗中观察寻找突破口，不与领导正面竞争", "result": "避免了资源不对等的消耗战，你在暗中发现了红牛广告的错误，找到了致胜的突破口。", "type": "real", "money": 0}, {"label": "B", "text": "也冲上去竞争，利用一切关系试图见到红牛决策人", "result": "你也冲上去跟社长和老总抢红牛客户。你打电话、找关系、递方案，忙活了两个星期连红牛的门都没摸到。社长动用了报社高层关系，老总请客吃饭，而你连红牛的前台都搞不定。白白浪费了时间精力，还被领导觉得你\"拎不清自己的位置\"。", "type": "fiction", "money": -500}, {"label": "C", "text": "找社长申请支持，希望报社给你一些折扣资源去谈红牛", "result": "你去找社长，希望报社能给你一些特殊折扣资源去谈红牛。社长看了你一眼：\"小雨啊，我这个社长都谈不下来的客户，你觉得你行？\"不仅没给你资源，还在内部会议上把你的客户划给了老总统一调配。你连说话的资格都没了。", "type": "fiction", "money": -1000}]}, {"scene": "发现红牛广告中\"跑顺\"的错误后，你如何联系广告代理公司？", "choices": [{"label": "A", "text": "以帮助对方指出专业错误的方式建立联系，先不提供身份", "result": "获得对方的真诚感谢和信任，成功约见面谈，最终签下60万大单。", "type": "real", "money": 0}, {"label": "B", "text": "直接表明自己是报社广告业务员，想谈红牛合作，顺便指出你们广告有个错误", "result": "你直接打电话到红牛广告代理公司：\"我是XX报社的小雨，我想跟你们谈谈广告合作——对了，顺便说一下，你们最近那则广告有个错误……\"话还没说完，对方就打断你：\"不好意思，我们有指定的广告代理，不需要别的媒体。\"电话挂了。你想指出的那个错误，再也没有机会说了。", "type": "fiction", "money": 0}, {"label": "C", "text": "直接打电话给红牛总部，说他们的广告代理公司出了错", "result": "你越想越兴奋，直接打电话到红牛总公司：\"喂，你们那个广告代理公司出了个大错！\"你添油加醋地把\"跑顺\"的问题说了一遍。红牛方面确实重视了，但他们找广告代理公司兴师问罪之后，代理公司的人在圈子里放话：谁也别跟XX报社的小雨合作。你被封杀了。", "type": "fiction", "money": -3000}]}, {"scene": "见到芳总后，面对这位气质非凡的美女总监，你该如何表现？", "choices": [{"label": "A", "text": "保持专业态度，不卑不亢，用事先准备好的分析报告展示实力", "result": "芳总被你的专业打动，赞赏你的分析报告，引荐你给更高层。", "type": "real", "money": 0}, {"label": "B", "text": "被芳总的美貌震慑，紧张得结结巴巴，只顾着推销报纸", "result": "推开会议室的门，芳总的美貌让你脑子一下子空了。你说话结结巴巴，准备好的分析报告也讲得毫无条理。芳总耐心地听了几分钟，微笑着说：\"要不你先回去整理一下思路，改天再聊？\"你走出会议室就知道——没戏了。", "type": "fiction", "money": 0}, {"label": "C", "text": "试图用个人魅力和幽默打动芳总，聊些轻松话题", "result": "你决定用个人魅力打动芳总。你聊星座、聊旅行、聊最近的热门电影，芳总倒是笑得挺开心。但一个小时后她看了看表：\"小雨你挺有意思的，不过我们下次再聊吧，我还有个会。\"你走出大厦才反应过来——全程就没说到广告。", "type": "fiction", "money": -500}]}, {"scene": "你的销售状元地位引来同事嫉妒，有人背后使绊子、撬客户。", "choices": [{"label": "A", "text": "坚持用\"攻心为上\"的策略——每周五打传呼送祝福，把客户变成朋友", "result": "客户关系牢不可破，竞争对手的低报价和阴招无法撼动你的客户根基。", "type": "real", "money": 120000}, {"label": "B", "text": "以牙还牙，也用低价和回扣反击竞争对手", "result": "你被激怒了，决定以牙还牙。你也去撬对方的客户，报更低的价格、给更高的回扣。一个月下来，你们互相伤害，报社的利润率暴跌。杨总把你们俩叫到办公室拍了桌子。虽然你保住了大部分客户，但报社内部的信任已经回不去了。", "type": "fiction", "money": -30000}, {"label": "C", "text": "去找杨总告状，希望领导出面制止内部恶性竞争", "result": "你去找杨总告状，一把鼻涕一把泪地说同事怎么坑你。杨总听完沉默了一会儿，说了一句：\"小雨，做业务先做人。客户被撬了，你应该先想想为什么你的客户能被撬走。\"你走出杨总办公室，感觉比被撬了客户还难受。", "type": "fiction", "money": -50000}]}, {"scene": "你已经成为销售状元，提成近百万。面对未来的职业规划，你选择？", "choices": [{"label": "A", "text": "继续深耕广告行业，但同时开始积累人脉和资源，为将来创业做准备", "result": "你在报社的地位越来越稳固，同时积累了宝贵的行业经验和客户资源。", "type": "real", "money": 50000}, {"label": "B", "text": "满足于现状，享受高薪生活，不再冒险", "result": "你满足于现在的收入，每天按部就班地维护老客户，不再开发新客户。过了两年舒服日子，但广告行业的格局变了——互联网开始兴起，报纸广告越来越难做。你发现自己的技能和经验已经跟不上时代了，报社也开始裁员。", "type": "fiction", "money": 20000}, {"label": "C", "text": "马上辞职创业，利用手头的客户资源开广告公司", "result": "你信心爆棚，觉得自己已经看透了广告圈的一切，直接辞职开了一家广告公司。但你没有管理经验、没有财务规划、没有稳定的团队。半年后公司倒闭，不仅亏光了之前的积蓄，还欠了一屁股债。你站在空荡荡的办公室里，比当年刚入行时还惨。", "type": "fiction", "money": -80000}]}], "wisdom": ["**心法1：不要跟领导抢客户——他们有折扣和资源优势，你要做的是寻找属于自己的机会。**红牛之战中，社长和老总都无功而返，但你从一个小角度切入成功，证明了差异化竞争的力量。", "**心法2：攻心为上，攻城为下。**先免费为客户做有意义的事（如指出广告错误、做市场分析报告），而不是开篇就谈生意。当你为客户创造的价值超过你的报价时，签单就是水到渠成。", "**心法3：细节决定机会。**每天坚持搜集整理竞品广告、做笔记、写心得，才能在关键时刻发现突破口。成功不是偶然的灵感，而是日复一日的积累。", "**心法4：客户维护的核心是差异化+持续感动。**在大家都还在打价格战的时候，你用每周五一条周末祝福，话不多但心诚，让客户从\"交易对象\"变成\"朋友\"。", "**心法5：不要轻视\"笨办法\"。**每周五打传呼看似笨拙，但正是这种坚持让你在一众业务员中脱颖而出。往往最笨的法子就是最聪明的套路。"], "game_tip": ""}, {"chapter": 4, "title": "第4章：虎口夺食 — SH家具城：黑名单上的硬骨头客户", "scenes": ["办公室"], "narrative": ["\"SH家具城，号称《精品购物指南》报社十大客户之一。每个月必定投放两到三个彩色通栏广告，但我们与此绝缘。报社里有无数豪杰壮士前仆后继地栽到SH上面去了，说破嘴皮子，没用，人家打死不投。\"", "这是当时广告部公开的秘密。", "那天，杨总在开广告部例行会议时，又拿SH说事了：\"广子，你那个SH开发进展如何了？\"", "\"唉，老样子，他们办公室营主任还是软硬不吃，见不到广告部非总。\"", "\"嘿，广子，客户放到你手上都多久了？怎么连个看门的门槛都迈不过去？还谈个屁广告？不行！甭等三个月了，现在谁愿意接手SH？\"", "会议室里一片沉默。所有人都知道SH是块硬骨头，前面三任业务员都铩羽而归，谁愿意接这个烫手山芋？", "但我举起了手。", "\"**杨总，给我吧。**\"", "杨总看了我一眼：\"小雨，你手上客户不少了，忙得过来吗？\"", "\"嗨，杨总，一只羊也赶，两只羊也是放，多个少个无所谓啦。\"", "广子在旁边冷笑：\"雨兄，话说得那么轻巧哦，别说我长了他人威风，灭了自家锐气。SH可不比红牛，报社有多少能人在这客户身上栽了跟头，三年多楞没啃动这根骨头！SH好像天生仇视咱们，说话可不是一般难听哦。\"", "我也回给他一个冷笑。还没出门呢，气势上咱不能先输一阵。", "会议一散，我骑上自行车直奔SH家具城。SH在玉泉营附近，那可是北武汉赫赫有名的一座大家具城。我在家具城里七拐八绕半天才找到综合办公室。", "远远看见办公室大门，走近一瞧——**门上贴着一张白纸：\"谢绝《XX报社》销售人员上门推销！\"**", "我靠，真被气乐了。现在我推门就入，那非被人家轰出来不可。迫不得已，我只好悻悻离开。", "回到报社，广子一见我蔫头耷脑的样子，马上跑来打趣：\"雨兄，你是吉星高照之人，连红牛都被攻克了，SH还算个屁啊！哇塞，这么快就签回合同了？干脆管你叫牛哥得了，哈哈~\"", "我没理他。径直去找杨总商量对策。", "杨总告诉我：\"SH的问题有历史原因。听说三年前，我们有个业务员因为拉不到广告，怀恨在心，竟然找来了几家报社的记者故意寻衅挑刺，大肆曝光SH的负面新闻。从那以后，双方就结下了很深的梁子。再加上SH的一个股东跟《精品购物指南》的一位高管是好友关系，他们能拿到超低折扣，广告效果好，所以双方建立了长期战略合作伙伴关系。我们报纸？根本没戏。\"", "\"那非总呢？她到底是真是假？\"", "\"据说是SH主管广告的老总，但从来没人见过。有人怀疑她是虚拟出来的人物，用来搪塞广告人的。\"", "听完这些，我没有灰心。相反，我**更兴奋了**。越是难啃的骨头，啃下来越有成就感！", "第一个月，每到周六周日，当其他客户休息时，我便拿着本子到SH家具城上班。我乔装成报社记者，拿着专用采访本到处采访目标人群——消费者、导购员、送货师傅，又是记录又是拍照。", "我在家具城里与盲流相仿，四处乱窜。我看销售员怎么迎客、看产品怎么摆放、看售后怎么处理投诉、看顾客有什么不满。很快，一个月哗哗过去了，**我发现了SH经营上需要改进的15个问题。**", "但我没有急着去找营主任——那个传说中的\"看门人\"。我先把自己发现的15个问题整理成一份详细的建议书，每个问题都附上具体的解决方案。然后，我制定了一个**连环计**。", "我操起电话：\"营主任，您好，我是SH家具城的一个热心消费者。最近购物时，我发现贵公司经营上还存在一些小问题，我想向您反映反映。\"", "\"好呀，谢谢您，您说吧，我们虚心接受您的建议和批评。\"营主任的声音很热情。", "\"那就不客气啦，咱有啥说啥了啊。第一，我发现SH销售员都习惯坐在沙发上迎客，叫人看了不舒服，缺乏待人礼貌。虽然家具城里沙发多，但这不是给他们坐的，要坐也该是顾客。那百货大楼售货员同样是工作8小时，可没发现谁是坐着干活的啊。这点您最好管管她们，提高服务质量，该从第一印象入手。\"", "\"哎呀，谢谢您的提醒，我们还真没注意这问题。\"", "\"第二，家具城早上开门时，我发现甲醛味道过浓，有时候眼都睁不开。这不是变相向消费者说：'喂，警告：家具城里卖的家具都含有甲醛，还可能超标！大家都闻到了吧。'我建议家具城应提早一小时或半小时开始排气换气，等顾客进门时，迎接他们的是新鲜空气，而不是要把他们熏跑。\"", "\"呵呵，怎么称呼您？您的建议太好了。\"电话那头营主任的声音明显热情起来。", "\"呵呵，不客气，您叫我小雨就成。好，我继续说。第三，家具表面还比较干净，但不能乱摸。有一次我无意在柜子里摸到一手灰，好扫兴。这不是告诉消费者：'喂，别乱摸，我在这里已经站五年了！'做事情在于细节，打扫卫生更要注意犄角旮旯的地方。别因为一点小事情就把客户都吓跑了，得不偿失！\"", "……当我说到第七条时，**咱手机\"好不碰巧\"地响了**，只好跟营主任无奈说：\"呵呵，营主任，真对不起，我得出去一趟，正好明天我还要去趟SH家具城附近办事，不如见面我们再聊？\"", "对方自然是求之不得，非常爽快约好了时间。", "见面的那一刻，我知道第一步成功了。营主任是个四十多岁的中年男人，面相和善，但做事谨小慎微。他对我以消费者身份提建议的行为非常感激。", "\"小雨，你的建议太有价值了。我可以把你推荐给非总。\"", "我抓住机会，把整理好的15条建议书和一份关于竞品广告的负面新闻报道（我通过编辑部朋友截留下来的）一并交给了营主任。", "可又傻等了一周，眼看快到三个月大限了，非总还是神龙见首不见尾！", "我私下找机会问过家具城招商部和营主任办公室的其他人，他们也都说是非总主管广告，只是不常来。但车牌号、手机号、办公室和行踪一律无可奉告。", "**我开始怀疑了。** 难道营主任在蒙我？他到底把建议书和负面新闻报道送给过非总吗？或者根本就不存在什么非总，是个诓人把戏？", "我不能坐以待毙。我决定**学习北极熊捕捉海豹的策略**。", "北极熊在厚厚的北极冰层上面散落着一些冰窟窿——这是海豹的出气口。北极熊的聪明在于，它不会在所有出气口间来回徘徊，而是**坚定地在选择一个出气口守株待兔**！因为海豹由于北极熊的\"不动\"而对冰面上情况一无所知，选择出气口就不得不和北极熊赌上一把。", "**老子就要学北极熊，专门盯住营主任！**", "我每周照常送报，不聊广告而改谈圈子轶闻。不再提任何广告的事，就是聊天，拉关系。时间又匆匆过去半个月，离春节只有一个多月了，可事情依旧没有任何进展。", "报社里渐起冷嘲热讽的声音，连杨总都坐不住了，几次喊我过去问话。但其实我比谁都急，只是绝对不能把自己的急表现给客户和同事们看。", "就这样又过了两周。一天接近中午时，忽然接到营主任电话：", "\"**小雨，恭喜你，呵呵，我们非总想见你。你今天下午四点或者明天上午十点有空吗？**\"", "\"有，太有了！我下午准时到！\"", "接完电话，头晕，心跳，哆嗦——是被幸福冲击的。", "下午见到非总，**哇塞，果然是个美貌非凡的女子**！身材挺拔，模样秀丽，皮肤极白皙，简直是美丽不可方物。", "非总很是客气，笑意盈盈地和我打了声招呼，便单刀直入问道：\"雨经理，您确实为SH费心了，非常感谢。当我拿到建议报告和新闻报道时，就觉得您跟XX报社同事们不一样，热情、诚恳、有水平。但不瞒您说，我还想再观察观察您，看您是否是真心想为SH提供优质服务。\"", "然后她抛出了一个**致命的问题**：", "\"雨经理，我还有一个问题——**您能用一句话，给出SH在《XX报纸》投放广告的理由吗？**\"", "我深吸一口气。这个问题我早就在心里反复演练过二百遍了。", "\"**理由简单，为了SH与《精品购物指南》举行年度广告谈判时，能获得更低折扣，同时增加SH广告传播平台。**\"", "非总愣住了。她显然没想到我会给出这样一个答案。", "我继续解释：\"现在存在两个实际情况。第一，SH是《精品购物指南》报社十大客户之一，是他们标杆广告客户。第二，我们与《精品》是直接竞争对手，而且SH目前广告投放策略是舍我们只投《精品》，三年下来，他们报社会认定SH早已跟定自己了。综合两点分析，假设您和《精品》年度广告谈判不顺，您威胁《精品》要减少投放量或扬言转投我们报纸——光口头威胁是无效的，应该有些实质性动作。比如在谈判前，突然SH在《XX报纸》投放几个通栏，自然《精品》上下就会感到紧张，他们并不知道您是在作秀，还以为您的投放策略已有变化。为了达到报社间竞争完胜的目的，《精品》自然在谈判中会大幅让步。**唉，我们报社说白了，就是您谈判的一块磨刀石。** 此外，SH从来没在我们报纸投过广告，借此机会正好测试一下我们报纸实际广告效果，从而达到一箭双雕的目的。\"", "非总听完，沉默了整整十秒钟。", "然后她笑了：\"**雨经理，您很聪明。这个特别的说法您已经酝酿很久了吧。** 难怪营主任把您夸奖了一番。好，看在雨经理真诚为我们服务的情面上，过去的事儿不提了，SH愿意和你们报社合作。\"", "那一刻，我感觉浑身的血液都在沸腾。", "春节前，SH跟我签订了**20万广告合同**。五一前又补签**20万**。SH一跃成为我的十大客户之一。而营主任对我信任有加，和我成为广告圈里最好的朋友之一。", "从此，广子离我远远的，而杨总靠我近近的。"], "decisions": [{"scene": "SH家具城是报社三年没啃动的硬骨头，杨总问谁愿意接手。", "choices": [{"label": "A", "text": "主动举手接下这个任务", "result": "你获得了挑战顶级客户的机会，虽然过程艰辛但最终签下40万大单。", "type": "real", "money": 0}, {"label": "B", "text": "保持沉默，不接这个烫手山芋", "result": "你低下头，假装在看笔记本。广子继续啃SH这根硬骨头，三个月后还是无功而返。SH这个大客户始终没人能拿下，而你本来有机会的。后来你听说，SH在竞争对手那里投了好几个整版广告，心里很不是滋味。", "type": "fiction", "money": 0}, {"label": "C", "text": "建议杨总再派一个资深业务员和广子一起攻坚", "result": "你提议让广子和一个资深业务员一起攻坚SH。杨总同意了，安排了老张和广子搭档。两个月后，老张通过关系找到了SH的非总，签了一笔15万的单子。广子分了3万业绩，老张拿了12万，你一分没有——是你提的建议，但功劳是别人的。", "type": "fiction", "money": 5000}]}, {"scene": "发现SH门口贴着\"谢绝XX报社\"的告示。", "choices": [{"label": "A", "text": "不硬闯，改用\"消费者\"身份先电话接触营主任", "result": "成功绕过前台壁垒，以提建议的方式获得营主任的信任。", "type": "real", "money": 0}, {"label": "B", "text": "直接撕掉告示推门而入，强行要求见负责人", "result": "你一把撕掉门上的告示，推门而入。办公室里的人全都抬起头看着你，营主任从里间走出来：\"你干什么的？\"你刚自报家门，营主任脸色就变了：\"XX报社的？出去！\"你被两个保安架了出去，SH这条线彻底断绝。", "type": "fiction", "money": -500}, {"label": "C", "text": "放弃直接上门，转而去接触SH的竞争对手", "result": "你决定放弃SH，转而去做SH的竞争对手——另一家家具城。虽然没啃下SH这块硬骨头，但也签了一笔单子，不至于空手而归。但每次你路过SH那气派的大楼，心里总有一根刺——你知道自己绕过了最大的机会。", "type": "fiction", "money": 10000}]}, {"scene": "提了15条建议后，非总依然不露面，时间快过三个月大限了。", "choices": [{"label": "A", "text": "学北极熊策略——只盯住营主任这一个\"出气口\"，持续送温暖、不谈广告", "result": "营主任被你的耐心和真诚打动，最终为你引荐了非总。", "type": "real", "money": 0}, {"label": "B", "text": "着急上火，频繁催促营主任安排见非总", "result": "你急了，半个月里给营主任打了十几个电话催他安排见非总。一开始营主任还客气地说\"在安排了\"，后来语气越来越冷淡，最后干脆不接你电话了。你这才发现，自己把一个中间人给得罪了。三个月到期，杨总把SH客户收了回去。", "type": "fiction", "money": -200}, {"label": "C", "text": "找记者朋友写一篇SH的负面报道，以此要挟非总见面", "result": "你被逼急了，找了个在报社当记者的哥们，想写一篇SH家具城的负面报道，逼非总出面。报道还没发，消息就走漏了。SH方面震怒，直接向报社投诉。社长亲自打电话跟SH道歉，你被记大过一次，调离广告部去干发行。", "type": "fiction", "money": -5000}]}, {"scene": "非总问\"你能用一句话给出SH在XX报纸投放广告的理由吗？\"", "choices": [{"label": "A", "text": "给出差异化答案——\"为了SH与《精品》年度谈判时能获得更低折扣，我们是您的磨刀石\"", "result": "非总被你的独到见解震撼，当场决定合作。", "type": "real", "money": 80000}, {"label": "B", "text": "按照常规套路回答——\"我们报纸发行量大、读者群高端、广告效果好\"", "result": "你毫不犹豫地回答：\"我们报纸发行量大、读者群高端、转化率好！\"非总笑了笑，说了一句：\"这些说辞，你来之前我已经听过20遍了。\"她站起来，感谢你之前的建议书，但合作的事\"再考虑考虑\"。你走出办公室就知道，这个\"再考虑\"就是没有了。", "type": "fiction", "money": 0}, {"label": "C", "text": "打感情牌——\"我真的很需要这个单子，请您帮帮我\"", "result": "你深吸一口气开始打感情牌，说自己为了SH花了多少心血、跑了多少趟、做了多少功课。非总听完沉默了一会儿，说：\"雨经理，你的付出我很认可。但做生意不是比谁更辛苦，是比谁更有价值。\"她虽然感谢你的用心，但合作的事暂时不谈。", "type": "fiction", "money": 0}]}, {"scene": "SH签单后，你发现《精品》报社有人也在尝试拉拢SH。", "choices": [{"label": "A", "text": "持续深耕客户关系，每周送祝福、定期提供市场分析，让SH离不开你", "result": "SH成为你最稳固的大客户之一，竞争对手无法撼动。", "type": "real", "money": 40000}, {"label": "B", "text": "满足于已签合同，不再花太多精力维护", "result": "你觉得合同签了就稳了，没有继续跟进SH。一个月后，《精品购物指南》的销售找到非总，给了一个超低折扣价。非总犹豫了一下，把第二笔20万的单子给了他们。你收到消息时已经晚了，SH一夜之间回到了竞争对手的怀抱。", "type": "fiction", "money": -20000}, {"label": "C", "text": "向杨总建议报社给SH更多折扣，打价格战", "result": "你急了，去找杨总申请给SH更低折扣，打价格战。杨总同意了，但你降价之后利润微薄，报社对你也有意见——其他业务员都是正向利润，你却在压缩利润空间。虽然保住了SH这个客户，但你在报社内部的人缘越来越差。", "type": "fiction", "money": 20000}]}], "wisdom": ["**心法1：攻坚客户要像北极熊捕猎——选择一个突破口，死死盯住，不动如山。**营主任就是你的\"出气口\"，你越不急不躁，对方越捉摸不透你，最终不得不给你机会。", "**心法2：帮客户解决问题，比推销产品更重要。**15条经营建议、截留负面报道——你先为客户创造价值，客户才会回报你信任。", "**心法3：回答客户的问题，要跳出常规思维。**非总期待的肯定不是\"发行量大\"\"效果好\"这类套话。你说\"我们是你的磨刀石\"，一句话就击中了客户的真实需求——议价能力。", "**心法4：耐心是销售最稀缺的品质。**报社里所有人都想快速签单，但你用三个月时间慢慢经营SH。在这个急功近利的行业里，耐心就是你最大的竞争优势。", "**心法5：不要怕同事嘲笑和领导的质疑。**广子嘲笑你、杨总质问你——这些外部压力如果你扛不住，就不可能等到最后的胜利。成功者往往是那些能扛住压力的人。"], "game_tip": ""}, {"chapter": 5, "title": "第5章：4A广告圈 — 从电话推销到圈层突破的蜕变", "scenes": ["办公室"], "narrative": ["拿下SH家具城后，我在报社的地位已经不可动摇。杨总看我的眼神都变了——从\"这小子有点意思\"变成了\"这小子是个人才\"。但我心里清楚，要想在广告圈真正站稳脚跟，光靠几个大客户还不够。**我得进入4A广告圈。**", "4A广告公司，那是广告行业的金字塔尖。奥美、智威汤逊、电通……这些名字在广告人心中就是圣地。他们手里握着国际大品牌的投放预算，一个单子动辄几百万。但问题是——**他们的圈子极其封闭。**", "我跟有一技之长的人都学过，要么正面学习，要么侧面模仿，要么后面偷学，反正是跟着学，但我不拘泥于他们的思路，我有我的思想。", "我采取了**双管齐下**的策略。", "**第一管：圈层突破。**", "我知道，4A广告公司的媒介总监、策划总监们，是不会接陌生业务员电话的。他们的圈子相对封闭，大家都在圈子里来回跳槽，外人很难进入。那怎么办？", "**从已有客户入手。**", "我的老客户中，有几家已经在跟4A广告公司合作了。我请他们吃饭，不是谈广告，就是纯聊天。聊着聊着，话题自然就转到了4A圈子上。", "\"李总，您跟奥美的王总监熟吗？\"", "\"熟啊，我们合作好几年了。\"", "\"那能不能介绍我们认识一下？我想学习学习4A的运作模式。\"", "\"行啊，改天我组个局，大家一起吃个饭。\"", "就这样，通过一个客户的引荐，我认识了第一个4A广告公司的媒介总监。然后通过这个人，又认识了第二个、第三个。4A圈子虽然封闭，但内部人脉是互通的。**有了一个突破口，整个圈子就向你打开了。**", "但认识只是第一步。要在4A圈子里立足，**你得有真本事，还得会做人。**", "**第二管：攻心术升级版。**", "我对4A广告公司的计划部公关，有详细计划，分成两个策略。", "**首先对人方面——我不送回扣，只送精心挑选的小礼物。**", "前文讲过，我与客户关系处得不错，对他们脾气秉性和爱好了如指掌。我家在台湾和香港都有亲戚，那就说动我母亲出面，请香港亲戚代购一些国外的化妆品、香水、丝巾、限量版ZIPPO火机什么的。那时武汉人的打扮还比较土，我的礼物不仅暗合人心对口味，而且显得我很用心、很诚心。", "**道理简单，送钱给人家，存到银行后就没啥感觉了。但咱的限量版ZIPPO火机那得天天使吧，点火就能经常想起咱吧，这叫\"火烧友谊，越烧越红\"。** 这是对人性的深刻洞察。", "记得那年是哈雷彗星76年以后再次回归地球，我托人搞到几个纪念哈雷回归的限量版ZIPPO火机，每个1000多块钱，分别送给几个重要的4A客户。其中一人后来给我介绍了一个小工程——嗯，那是一个\"甜活\"。如果送1000多块钱现金过去，人家能介绍工程给咱做？**别做梦了。但送礼送到心坎里去，那就是\"攻城为下，攻心为上\"，事半功倍。**", "**其次对事方面——我提供一些独创的发布创意。**", "比如，我把通栏广告置顶。由于阅读习惯，读者是从上到下阅读的，会先看广告，而后才看到广告下面的文章。这能大幅提高广告阅读率，客户自然满意。后来《楚天都市报》连创意版权费都没给，直接把咱这招学了过去。有印象的读者回忆一下，那时候北青是不是这么干过半年？", "**咱这创意可以说，开了全国报纸异形广告发布的先河。**", "但我的创意远不止于此。有一个外地挺牛的客户，他们发布广告策略是**\"非头版不上\"**！有点异想天开的味道。可报纸头版是报社脸面，哪能轻易卖掉脸面呢？如果卖了广告，那就是说报社脸面也是有价儿的，说出来有些丢人，所以报社死活不肯答应我。", "但咱也不能放着钱不挣啊，那多憋屈自己？", "**两头讨好的事，咱有招应对——一起报刊出现两个大报头，不就结了？**", "好嘛，乐事发生了。那期报纸出现两个一模一样的大报头：一个报头下面是整版广告，另一个报头下面是正常头版封面文章。报纸发行时，封面文章头版包在外面，广告头版放在里面。到了客户那儿，老子把两个头版再颠倒过来，说什么也要把客户广告放得敞亮些！", "据说，客户对广告发布形式极满意，打算再上一次。但这回报社打死也不干了——因为众多同行多有不解和嘲笑。唉，那次是我少有地\"憋屈\"一回。", "不过，咱又开了全国报纸不卖头版的先河。2009年，《深圳晚报》也搞出两个头版，一个深圳晚报的报头下是国美电器的店庆头版广告，另一个深圳晚报报头是正常头版。看到别人也玩这套路，心里一阵叹息：\"**唉，哥们十年前就玩过了。咋没点新创意呢？**\"", "这个世界只有想不到的，没有做不到的。不是我有多聪明，而是肯在报上下苦功。那时候，整天对着报纸琢磨，天天翻报纸找灵感，看得咱跟孕妇似的，总想呕。有了想法还要和广告部、编辑部和设计部协商，因为有些创意太过大胆新奇，报社根本不准。", "俗话说得好，**不怕贼偷就怕贼惦记**。天下什么事情能经得住天天琢磨？再笨的家伙也能想几个歪招出来，何况咱还不笨。", "当然，这些还算正招，还属正常竞争范畴之列。而歪门邪道的招数就是许诺广告回扣——非常直截了当，投放越多，客户自然拿得也越多。这是某些弱势媒体常用的套路，但我基本不用。因为送回扣虽然能短期见效，但长期看不利于建立真正的信任关系。而且一旦被查出来，身败名裂。", "当年我爆冷门，新晋成为报社**广告销售状元**，提成近百万。有人嫉妒，有人羡慕，还有人在背后下绊子——偷我的客户通讯录，跟客户告阴状，故意低价抢客户……总之，无数下三烂招数都能在斗争中涌现。", "他们能轻易得逞吗？", "三国马谡在诸葛亮南征孟获时，曾进言：\"攻心为上，攻城为下；心战为上，兵战不下。\"", "**每到周五下午，我专心守在电话机旁，挨个给客户打传呼：\"祝您周末愉快！XX报社小雨。\"**", "半年攻心下来，客户变朋友。这不是三言两语就能离间成功的。", "有一次，一个同事偷偷撬我的一个4A客户，报价比我低20%。客户接到电话后，直接回了一句：\"我只认小雨。你报价再低也没用，我们合作的是信任，不是价格。\"", "那一刻，我知道我的**攻心术**已经修炼到了最高境界。"], "decisions": [{"scene": "要进入封闭的4A广告圈，你的第一步策略是？", "choices": [{"label": "A", "text": "通过现有客户的引荐，逐步打入4A圈子", "result": "成功认识了第一个4A媒介总监，进而打开了整个圈子的大门。", "type": "real", "money": 0}, {"label": "B", "text": "直接打电话到4A公司毛遂自荐", "result": "你翻开黄页，找到几个4A广告公司的电话，挨个打过去。前台要么说\"我们不需要\"，要么说\"把资料发邮件就行\"，你发的邮件石沉大海。你是做销售的人，但不是这样做的。大半个月过去了一个有效线索都没有。", "type": "fiction", "money": 0}, {"label": "C", "text": "守在4A公司楼下堵人", "result": "你决定直接到奥美楼下去堵人。你带着资料在写字楼门口站了一整天，看到穿西装的就上去递名片。被保安赶走三次，最后奥美的前台都认识你了——但不是好印象。你在4A圈子里落下了一个\"死缠烂打\"的名声。", "type": "fiction", "money": -1000}]}, {"scene": "维护4A客户关系，你准备送礼物。", "choices": [{"label": "A", "text": "精心挑选限量版ZIPPO火机（哈雷彗星纪念版），每个1000多块", "result": "客户每天使用都会想起你，建立了深厚的情感连接。", "type": "real", "money": -1000}, {"label": "B", "text": "直接送现金红包，简单高效", "result": "你想来想去，觉得送礼物太麻烦，不如直接送钱干脆。你给几个关键客户送了红包，第一次他们收了，第二次也收了……但第三次他们说\"你报价太高了\"，转头去跟给回扣更多的业务员合作了。你发现送钱养不熟客户。", "type": "fiction", "money": -5000}, {"label": "C", "text": "送高档茶叶和烟酒", "result": "你托人从福建带了几斤上好的铁观音，给每个4A客户送了一份。客户收了，客气地说谢谢。但下个月，你发现他们跟其他业务员合作了——因为你送的茶叶，别人也送了，而且包装还比你的好看。", "type": "fiction", "money": -2000}]}, {"scene": "报社不肯卖头版广告，但客户坚持\"非头版不上\"。", "choices": [{"label": "A", "text": "创造性地提出\"两个大报头\"方案——广告头版包在里面，正常头版包在外面，到客户处再颠倒", "result": "客户极其满意，你开创了全国报纸异形广告先河。", "type": "real", "money": 30000}, {"label": "B", "text": "劝说客户放弃头版，改为其他版面", "result": "你劝客户退一步：\"头版确实上不了，但二版效果也很好，价格还能便宜两成。\"客户犹豫了一下，说\"再考虑考虑\"。三天后你打电话跟进，客户说已经在另一家报纸上了头版。你不仅丢了这单，还在圈子里落下了\"搞不定事\"的名声。", "type": "fiction", "money": -10000}, {"label": "C", "text": "私下给编辑部塞钱，偷偷上了一次头版", "result": "你偷偷找到排版编辑，塞了2000块钱，求他把客户的广告塞到头版。头版确实上了，但社长第二天看到报纸大发雷霆，下令彻查。你被查出来，全报社通报批评。客户倒是挺满意，但你再也不敢在报社里走歪门邪道了。", "type": "fiction", "money": -5000}]}, {"scene": "同事嫉妒你的业绩，在背后使绊子、偷你客户通讯录。", "choices": [{"label": "A", "text": "坚持\"攻心为上\"的策略，用每周五的祝福和持续的真诚服务，让客户变成朋友", "result": "客户关系牢不可破，任何阴招都无法撼动你的客户根基。", "type": "real", "money": 50000}, {"label": "B", "text": "以牙还牙，也去撬同事的客户", "result": "你咽不下这口气，也开始去撬对方的客户。你们在报社内部打起了价格战，你报10%，他报12%，你再报8%……最后两败俱伤，利润全没了。杨总把你们叫到办公室：\"你们两个，是要拆了报社是吧？\"", "type": "fiction", "money": -20000}, {"label": "C", "text": "去找杨总告状，要求领导出面制止", "result": "你去找杨总告状，说同事偷你的客户通讯录、撬你的客户。杨总听完后说了一句：\"你的客户能被撬走，说明你的服务还不够好。回去想想怎么让客户离不开你。\"你红着脸走出办公室，一句话也说不出来。", "type": "fiction", "money": -30000}]}, {"scene": "你已成为报社广告销售状元，年提成近百万。面对未来的职业规划，你选择？", "choices": [{"label": "A", "text": "继续深耕广告业，但同时开始系统学习管理、积累人脉，为未来更大的目标做准备", "result": "你在报社的地位越来越稳固，为后来的创业和高层管理打下了坚实基础。", "type": "real", "money": 50000}, {"label": "B", "text": "满足于现状，享受高薪和风光", "result": "你满足于现在的风光生活，每天喝喝茶、维护维护老客户、拿拿提成。你觉得这样的日子能一直过下去。但两年后，互联网广告大规模兴起，报纸广告收入锐减，你发现自己除了推销报纸什么都不会。", "type": "fiction", "money": 10000}, {"label": "C", "text": "马上辞职创业，利用手头资源开广告公司", "result": "你热血上头，觉得广告圈太小了，你要去当老板。你辞职开了自己的广告公司，招了五个人，租了体面的办公室。但你没有公司运营经验，半年后现金流断裂，公司倒闭。你不仅回到了原点，还倒欠一屁股债。", "type": "fiction", "money": -100000}]}], "wisdom": ["**心法1：圈层突破的核心是\"人传人\"。**4A广告圈是封闭的，但通过现有客户的引荐，你就能敲开大门。 cold call（陌生电话）在高端圈层基本无效，关系链才是通行证。", "**心法2：送礼要送到心坎里，而不是送到口袋里。**ZIPPO火机每天使用，点火就想起你——这叫\"火烧友谊\"。送钱人家存银行就没感觉了，但一个好的礼物能天天替你\"说话\"。", "**心法3：创意是广告人的核心竞争力。**置顶通栏、两个大报头——这些创意不是凭空而来，而是\"天天翻报纸找灵感，看得跟孕妇似的总想呕\"的结果。天下事，不怕贼偷就怕贼惦记，天天琢磨自然有成果。", "**心法4：正招和歪招要分清边界。**回扣等歪门邪道短期有效但长期有害，独创的发布创意才是建立持久竞争优势的正道。", "**心法5：销售状元不是终点，而是新起点。**提成近百万时更要清醒——这背后是无数个周五的祝福、无数次的攻心、无数次的创意积累。得意时不忘形，才能走得更远。"], "game_tip": ""}]};</script>
+</head>
+<body>
+
+<div class="game-container" id="app">
+
+  <!-- 场景氛围背景 -->
+  <div class="scene-ambient scene-office" id="scene-ambient">
+    <!-- 1. 办公室装饰：格子窗+工位 -->
+    <div class="scene-deco scene-deco-office">
+      <svg viewBox="0 0 420 800" preserveAspectRatio="xMidYMid slice">
+        <g stroke="rgba(200,169,110,0.1)" stroke-width="0.7" fill="none">
+          <rect x="290" y="60" width="78" height="88" rx="1"/>
+          <line x1="329" y1="60" x2="329" y2="148"/>
+          <line x1="290" y1="104" x2="368" y2="104"/>
+          <rect x="317" y="152" width="24" height="16" rx="1" fill="rgba(200,169,110,0.04)" stroke="none"/>
+          <circle cx="329" cy="144" r="7" fill="none"/>
+          <rect x="35" y="620" width="120" height="3" rx="1"/>
+          <line x1="45" y1="623" x2="45" y2="645"/>
+          <line x1="145" y1="623" x2="145" y2="645"/>
+          <line x1="115" y1="620" x2="115" y2="595"/>
+          <ellipse cx="115" cy="590" rx="8" ry="3" fill="rgba(200,169,110,0.05)" stroke="none"/>
+        </g>
+      </svg>
+    </div>
+    <!-- 2. 会议室装饰：椭圆会议桌+投影幕 -->
+    <div class="scene-deco scene-deco-meeting">
+      <svg viewBox="0 0 420 800" preserveAspectRatio="xMidYMid slice">
+        <g stroke="rgba(200,169,110,0.1)" stroke-width="0.7" fill="none">
+          <rect x="55" y="65" width="90" height="68" rx="2"/>
+          <rect x="55" y="58" width="90" height="7" rx="2" fill="rgba(200,169,110,0.05)" stroke="none"/>
+          <ellipse cx="210" cy="550" rx="135" ry="38"/>
+          <ellipse cx="90" cy="550" rx="12" ry="7"/>
+          <ellipse cx="330" cy="550" rx="12" ry="7"/>
+          <ellipse cx="210" cy="502" rx="12" ry="7"/>
+          <ellipse cx="210" cy="598" rx="12" ry="7"/>
+        </g>
+      </svg>
+    </div>
+    <!-- 3. 工地装饰：安全帽+搅拌筒 -->
+    <div class="scene-deco scene-deco-construction">
+      <svg viewBox="0 0 420 800" preserveAspectRatio="xMidYMid slice">
+        <g stroke="rgba(180,160,120,0.12)" stroke-width="0.7" fill="none">
+          <path d="M295,650 Q295,615 325,615 Q355,615 355,650 Z"/>
+          <line x1="285" y1="650" x2="365" y2="650"/>
+          <rect x="55" y="580" width="72" height="82" rx="2"/>
+          <ellipse cx="91" cy="580" rx="40" ry="10"/>
+          <rect x="50" y="562" width="12" height="18" rx="1"/>
+        </g>
+      </svg>
+    </div>
+    <!-- 4. 出租屋装饰：灯泡+小床 -->
+    <div class="scene-deco scene-deco-apartment">
+      <svg viewBox="0 0 420 800" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <radialGradient id="lampGlow"><stop offset="0%" stop-color="rgba(255,200,150,0.08)"/><stop offset="100%" stop-color="transparent"/></radialGradient>
+        </defs>
+        <g stroke="rgba(200,180,140,0.12)" stroke-width="0.7" fill="none">
+          <line x1="210" y1="55" x2="210" y2="80"/>
+          <path d="M196,80 Q196,98 210,98 Q224,98 224,80 Z"/>
+          <line x1="196" y1="84" x2="224" y2="84"/>
+          <circle cx="210" cy="89" r="55" fill="url(#lampGlow)" stroke="none"/>
+          <rect x="275" y="640" width="95" height="60" rx="3"/>
+          <rect x="275" y="640" width="55" height="35" rx="2" fill="rgba(200,180,140,0.04)" stroke="none"/>
+          <rect x="332" y="643" width="32" height="18" rx="3"/>
+        </g>
+      </svg>
+    </div>
+    <!-- 5. A集团装饰：摩天大楼+天际线 -->
+    <div class="scene-deco scene-deco-corporate">
+      <svg viewBox="0 0 420 800" preserveAspectRatio="xMidYMid slice">
+        <g stroke="rgba(212,168,68,0.08)" stroke-width="0.6" fill="none">
+          <rect x="300" y="90" width="52" height="520" rx="1"/>
+          <line x1="313" y1="90" x2="313" y2="610"/>
+          <line x1="326" y1="90" x2="326" y2="610"/>
+          <line x1="339" y1="90" x2="339" y2="610"/>
+          <line x1="300" y1="118" x2="352" y2="118"/>
+          <line x1="300" y1="146" x2="352" y2="146"/>
+          <line x1="300" y1="174" x2="352" y2="174"/>
+          <line x1="300" y1="202" x2="352" y2="202"/>
+          <rect x="45" y="200" width="42" height="410" rx="1"/>
+          <line x1="59" y1="200" x2="59" y2="610"/>
+          <line x1="73" y1="200" x2="73" y2="610"/>
+          <line x1="45" y1="228" x2="87" y2="228"/>
+          <line x1="45" y1="256" x2="87" y2="256"/>
+          <line x1="45" y1="284" x2="87" y2="284"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <!-- ===== 开幕：精装书封 ===== -->
+  <div class="screen active" id="screen-start">
+    <div class="start-screen">
+      <div class="book-cover" id="book-cover">
+        <div class="game-label">人 生 决 策 模 拟</div>
+
+        <div class="book-title">商 界 突 围</div>
+
+        <img class="cover-illu" src="scenes/报社广告部.jpg" alt="商界突围">
+
+        <div class="cover-divider"></div>
+
+        <div class="part-label" id="cover-subtitle"></div>
+
+        <div class="mood-word" id="cover-core-number">—</div>
+
+        <div class="cover-tagline" id="cover-tagline"></div>
+
+        <div class="cover-spacer">
+          <div class="cover-waist">
+            <div class="w-line1">从广告业务员到集团高管的人生跃迁</div>
+            <div class="w-arc">野蛮生长 → 至暗时刻 → 触底反弹 → 封神之战 → 再出发</div>
+            <div class="w-line2">每一步选择，都在改写命运</div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="start-btn" id="start-btn" onclick="Game.startGame(true)">
+            <span class="s-left">✦ 开 始 游 戏</span>
+            <span class="s-right">▶</span>
+          </button>
+          <button class="continue-btn" id="continue-btn" onclick="Game.startGame()">
+            <span class="s-left">✦ 继 续 旅 程</span>
+            <span class="s-right">▶</span>
+          </button>
+        </div>
+
+        <div class="footer-line"></div>
+        <div class="footer-note" id="cover-price-note">纯虚构作品 · 灵感来自天涯社区</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 主游戏界面 ===== -->
+  <div class="screen" id="screen-game">
+    <div class="game-header">
+      <div class="top-row">
+        <h1>🎯 商界突围</h1>
+        <button class="audio-toggle" id="audio-toggle" onclick="Game.toggleMute()" title="背景音乐开关">🔊</button>
+        <button class="chapter-dir-toggle" onclick="Game.toggleChapterDir()" title="章节目录">📖</button>
+      </div>
+      <div class="subtitle" id="game-subtitle"></div>
+      <div class="chapter-dir" id="chapter-dir" style="display:none"></div>
+    </div>
+    <div class="game-main">
+      <div class="status-bar" id="status-bar"></div>
+      <!-- 翻页内容区：点击翻页 -->
+      <div class="page-area" id="page-area" onclick="Game.advancePage(event)"></div>
+    </div>
+  </div>
+
+  <!-- ===== 章末罗盘 ===== -->
+  <div class="screen" id="screen-compass">
+    <div class="game-header" style="border-bottom:none;margin-bottom:0">
+      <h1>🧭 选择罗盘</h1>
+      <div class="subtitle" id="compass-year"></div>
+    </div>
+    <div class="game-main">
+      <div class="level-title" id="compass-chapter-title"></div>
+      <div class="compass-container">
+        <svg id="compass-svg" viewBox="0 0 280 280"></svg>
+      </div>
+      <div class="compass-details">
+        <div class="compass-dominant" id="compass-dominant"></div>
+        <div class="compass-desc" id="compass-desc"></div>
+        <div class="compass-dim-bar" id="compass-dim-bar"></div>
+        <div class="compass-balance" id="compass-balance"></div>
+      </div>
+      <div class="destiny-section" id="compass-destiny">
+        <div class="ds-title">🔮 命运分支</div>
+        <div class="destiny-markers" id="destiny-markers"></div>
+      </div>
+      <button class="chapter-end-btn" id="compass-next">继续下一章 →</button>
+    </div>
+  </div>
+
+  <!-- ===== 终章总结 ===== -->
+  <div class="screen" id="screen-end">
+    <div class="game-header">
+      <h1>📖 终章</h1>
+      <div class="subtitle">回顾你一路走来的选择</div>
+    </div>
+    <div class="game-main" id="end-review-content"></div>
+  </div>
+
+</div>
+
+<script>
+// ===== 数据注入点 =====
+const DATA = window.__GAME_DATA__;
+
+// ===== 游戏引擎 =====
+const Game = (function() {
+
+  // ----- 状态 -----
+  const state = {
+    chapter: 0,
+    chapterPages: [],
+    pageIndex: 0,
+    typing: false,           // 打字机进行中
+    typewriterTimer: null,   // 打字机定时器
+    lastPageType: null,      // 上一页类型（防重复沉浸切换）
+    money: 0,
+    knowledge: 0,
+    choiceHistory: [],
+    moneyHistory: [0],
+    compass: {adventure:0, pragmatic:0, guanxi:0, profit:0},
+    totalDecisions: 0,
+    completedChapters: new Set(),
+    destinyHits: new Set(),
+    _sceneTransitioning: false
+  };
+
+  const DESTINY_CHAPTERS = [3, 8, 13, 17, 24];
+
+  const SCENE_MAP = {
+    '办公室':'office','会议室':'meeting','会议':'meeting',
+    '工地':'construction','装修':'construction',
+    '出租屋':'apartment','出租屋/工地':'apartment',
+    'A集团':'corporate','企业':'corporate'
+  };
+
+  // ----- 辅助 -----
+  function getSceneType(scenes) { return SCENE_MAP[scenes?.[0]] || 'office'; }
+  function getChapters() { return DATA ? DATA.chapters : []; }
+  function curChapter() { return getChapters()[state.chapter]; }
+  function getChapterNum() { return curChapter()?.chapter || 0; }
+
+  function inferCompass(choice) {
+    if (choice.type === 'real') return 'pragmatic';
+    const t = choice.text;
+    if (/冒险|直接|拼|赌|闯|冲|敢/.test(t)) return 'adventure';
+    if (/感情|朋友|关系|人情|情面|信任|陪/.test(t)) return 'guanxi';
+    if (/利益|钱|划算|成本|收益|利润|回报/.test(t)) return 'profit';
+    return ['adventure','guanxi','profit'][state.totalDecisions % 3];
+  }
+
+  // ----- 存档 -----
+  const SAVE_KEY = 'stt_save_' + (DATA ? DATA.part : 0);
+
+  function saveGame() {
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        chapter: state.chapter, money: state.money, knowledge: state.knowledge,
+        choiceHistory: state.choiceHistory, moneyHistory: state.moneyHistory,
+        compass: state.compass, totalDecisions: state.totalDecisions,
+        completedChapters: [...state.completedChapters],
+        destinyHits: [...state.destinyHits]
+      }));
+    } catch(e) {}
+  }
+
+  function loadGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      state.chapter = d.chapter || 0;
+      state.money = d.money || 0; state.knowledge = d.knowledge || 0;
+      state.choiceHistory = d.choiceHistory || []; state.moneyHistory = d.moneyHistory || [0];
+      state.compass = d.compass || {adventure:0,pragmatic:0,guanxi:0,profit:0};
+      state.totalDecisions = d.totalDecisions || 0;
+      state.completedChapters = new Set(d.completedChapters || []);
+      state.destinyHits = new Set(d.destinyHits || []);
+      return true;
+    } catch(e) { return false; }
+  }
+
+  function clearSave() { localStorage.removeItem(SAVE_KEY); }
+
+  // ----- 跨部存档接力 -----
+  const CROSS_KEY = 'stt_cross_save';
+
+  function readCrossSave() {
+    try {
+      const raw = localStorage.getItem(CROSS_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      // 只接收上一部的数据
+      if (data.part === DATA.part - 1) return data;
+      return null;
+    } catch(e) { return null; }
+  }
+
+  function writeCrossSave() {
+    try {
+      localStorage.setItem(CROSS_KEY, JSON.stringify({
+        part: DATA.part,
+        money: state.money,
+        knowledge: state.knowledge,
+        totalDecisions: state.totalDecisions,
+        compass: Object.assign({}, state.compass)
+      }));
+    } catch(e) {}
+  }
+
+  // ----- 界面 -----
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function setScene(scenes) {
+    if (state._sceneTransitioning) return;
+    const type = getSceneType(scenes);
+    const ambient = document.getElementById('scene-ambient');
+
+    // 首次调用：直接切，不加过渡
+    if (!ambient.classList.contains('active')) {
+      ambient.classList.add('scene-'+type, 'active');
+      return;
+    }
+
+    state._sceneTransitioning = true;
+    ambient.classList.add('exiting');
+
+    setTimeout(function() {
+      ['office','meeting','construction','apartment','corporate'].forEach(function(t) { ambient.classList.remove('scene-'+t); });
+      ambient.classList.add('scene-'+type);
+      ambient.classList.remove('exiting');
+      // 等淡入完成后释放锁
+      setTimeout(function() { state._sceneTransitioning = false; }, 400);
+    }, 450);
+  }
+
+  function formatMoney(val) {
+    if (val >= 0) {
+      if (val >= 10000) return '+' + (val/10000).toFixed(1) + '万';
+      return '+' + val;
+    } else {
+      if (val <= -10000) return (val/10000).toFixed(1) + '万';
+      return '' + val;
+    }
+  }
+
+  function updateStatus() {
+    const bar = document.getElementById('status-bar');
+    const items = getDominantCompass();
+    const topPct = state.totalDecisions > 0 ? (items[0].v * 100).toFixed(0) : '--';
+    const moneyClass = state.money >= 0 ? 'money-up' : 'money-down';
+    bar.innerHTML =
+      `<div class="stat"><span class="icon">💰</span> <span class="${moneyClass}">${formatMoney(state.money)}</span></div>` +
+      `<div class="stat"><span class="icon">🧭</span> ${state.totalDecisions > 0 ? topPct + '%' : '--'}</div>` +
+      `<div class="stat"><span class="icon">💡</span> 心法×${state.knowledge}</div>` +
+      `<div class="stat"><span class="icon">📖</span> ${state.chapter+1}/${getChapters().length}</div>`;
+  }
+
+  function getDominantCompass() {
+    const d = state.compass; const t = state.totalDecisions || 1;
+    return [
+      {k:'⚡冒险',v:d.adventure/t},{k:'🎯务实',v:d.pragmatic/t},
+      {k:'❤️人情',v:d.guanxi/t},{k:'💰利益',v:d.profit/t}
+    ].sort((a,b) => b.v - a.v);
+  }
+
+  // ===== 翻页音效（Web Audio API） =====
+  var _audioCtx = null;
+  function playClickSound() {
+    try {
+      if (!_audioCtx) { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (_audioCtx.state === 'suspended') { _audioCtx.resume(); }
+      var osc = _audioCtx.createOscillator();
+      var gain = _audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(_audioCtx.destination);
+      osc.type = 'sine';
+      osc.frequency.value = 800 + Math.random() * 400;
+      gain.gain.setValueAtTime(0.09, _audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, _audioCtx.currentTime + 0.05);
+      osc.start(_audioCtx.currentTime);
+      osc.stop(_audioCtx.currentTime + 0.06);
+    } catch(e) {}
+  }
+
+  // ===== 自适应背景音乐引擎（程序生成 / Web Audio API） =====
+  // 设计：钢琴叙事床 + 弦垫（可无限循环不疲劳），张力层由 MusicTension(0-1) 实时 crossfade
+  // 调性弧线：第1章小调(不安) → 第5章大调(开阔)。零外部素材、零体积增长。
+  var MusicEngine = (function(){
+    var ctx=null, master=null, comp=null, musicFilter=null, conv=null, revGain=null, vinylGain=null;
+    var muted=false, running=false;
+    var tension=0.2, tensionTarget=0.2;
+    var chapterIdx=0;
+    var timer=null, timer2=null, barIdx=0, nextBarTime=0;
+    var MASTER_VOL=0.78;
+    var BASE=[0.12,0.20,0.30,0.40,0.26];
+    // 每章移调(半音)：第1章不安→第5章开阔，形成调性弧线
+    var CH_KEY=[ -3, -5, -2, -4, 0 ];
+    // 午夜 City Pop · 3/4 圆舞叙事：电钢(Rhodes FM) + 走低贝斯 + 轻刷鼓 / F大调城市流行 / 72BPM
+    // 原创和声进行(致敬当山瞳式"深夜都市孤独 ballad"，非原曲照搬)：I–vi–ii–V 式温暖大七/小七色彩
+    var PROG=[
+      [65,69,72,76], // Fmaj7
+      [64,67,71,74], // Em7
+      [62,65,69,72], // Dm7
+      [67,70,74,77], // Gm7
+      [60,64,67,70], // C7
+      [69,72,76,79], // Am7
+      [62,65,69,72], // Dm7
+      [67,71,74,77]  // G7
+    ];
+    var BPM=72, KEY=-3, BRIGHT=2400, REV_WET=0.30, VINYL=0.010;
+
+    function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
+    function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+    function jit(){ return (Math.random()*2-1)*0.025; }
+    function vel(){ return 0.72+Math.random()*0.28; }
+    // 统一错误出口：既打 console，也回调页面可选钩子 window.__audioError，避免静默失败
+    function ae(e){ try{ var m=(e&&e.message)||String(e); console.error('[MusicEngine]', m); if(typeof window!=='undefined' && window.__audioError) window.__audioError(m); }catch(_){} }
+
+    function makeIR(sec,decay){
+      try{
+        var rate=ctx.sampleRate, len=Math.floor(rate*sec), buf=ctx.createBuffer(2,len,rate), ch,d,i;
+        for(ch=0;ch<2;ch++){ d=buf.getChannelData(ch);
+          for(i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); } }
+        return buf;
+      }catch(e){ return null; }
+    }
+    function ensure(){
+      try{
+        if(!ctx){
+          ctx = _audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+          _audioCtx = ctx;
+          master = ctx.createGain(); master.gain.value=MASTER_VOL;
+          master.connect(ctx.destination); // 直连输出，去除可能静音的动态压缩链
+          musicFilter = ctx.createBiquadFilter(); musicFilter.type='lowpass'; musicFilter.frequency.value=6000;
+          musicFilter.connect(master);
+          conv = ctx.createConvolver(); conv.buffer=makeIR(2.6,2.6);
+          revGain = ctx.createGain(); revGain.gain.value=REV_WET; conv.connect(revGain); revGain.connect(master);
+          // 黑胶底噪纹理(极低层，让声音"活"起来)
+          var vlen=Math.floor(ctx.sampleRate*2);
+          var vbuf=ctx.createBuffer(1,vlen,ctx.sampleRate); var vd=vbuf.getChannelData(0);
+          for(var i=0;i<vlen;i++) vd[i]=Math.random()*2-1;
+          var vsrc=ctx.createBufferSource(); vsrc.buffer=vbuf; vsrc.loop=true;
+          var vhp=ctx.createBiquadFilter(); vhp.type='highpass'; vhp.frequency.value=1300;
+          vinylGain=ctx.createGain(); vinylGain.gain.value=VINYL;
+          vsrc.connect(vhp); vhp.connect(vinylGain); vinylGain.connect(master);
+          vsrc.start();
+        }
+        if(ctx.state==='suspended') ctx.resume();
+      }catch(e){}
+    }
+    function connectVoice(node,wet){
+      try{
+        node.connect(musicFilter);
+        var send=ctx.createGain(); send.gain.value=wet; node.connect(send); send.connect(conv);
+      }catch(e){ ae(e); }
+    }
+    function noiseBurst(t,dur,midi){
+      try{
+        var len=Math.floor(ctx.sampleRate*dur);
+        var buf=ctx.createBuffer(1,len,ctx.sampleRate); var d=buf.getChannelData(0);
+        for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+        var src=ctx.createBufferSource(); src.buffer=buf;
+        var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800+(midi-50)*18; bp.Q.value=0.7;
+        var g=ctx.createGain(); g.gain.setValueAtTime(0.05,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+        src.connect(bp); bp.connect(g); g.connect(musicFilter);
+        src.start(t); src.stop(t+dur+0.02);
+      }catch(e){ ae(e); }
+    }
+    function rhodes(midi,t,dur,v,bright){
+      try{
+        var f=mtof(midi);
+        var carrier=ctx.createOscillator(); carrier.type='sine'; carrier.frequency.value=f;
+        var carrier2=ctx.createOscillator(); carrier2.type='sine'; carrier2.frequency.value=f*1.006;
+        var mod=ctx.createOscillator(); mod.type='sine'; mod.frequency.value=f*2;
+        var modGain=ctx.createGain(); var depth=f*1.1;
+        modGain.gain.setValueAtTime(depth,t); modGain.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+        mod.connect(modGain); modGain.connect(carrier.frequency);
+        var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=bright;
+        var g=ctx.createGain();
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(v,t+0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+        carrier.connect(lp); carrier2.connect(lp); lp.connect(g);
+        connectVoice(g,0.5);
+        noiseBurst(t,0.035,midi);
+        carrier.start(t); carrier2.start(t); mod.start(t);
+        carrier.stop(t+dur+0.05); carrier2.stop(t+dur+0.05); mod.stop(t+dur+0.05);
+      }catch(e){ ae(e); }
+    }
+    function bass(midi,t,dur,v){
+      try{
+        var f=mtof(midi);
+        var o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f*1.01,t); o.frequency.exponentialRampToValueAtTime(f,t+0.06);
+        var o2=ctx.createOscillator(); o2.type='triangle'; o2.frequency.value=f/2;
+        var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
+        var g=ctx.createGain();
+        g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+        o.connect(lp); o2.connect(lp); lp.connect(g); connectVoice(g,0.18);
+        o.start(t); o2.start(t); o.stop(t+dur+0.05); o2.stop(t+dur+0.05);
+      }catch(e){ ae(e); }
+    }
+    function brush(t,v){
+      try{
+        var len=Math.floor(ctx.sampleRate*0.12);
+        var buf=ctx.createBuffer(1,len,ctx.sampleRate); var d=buf.getChannelData(0);
+        for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+        var src=ctx.createBufferSource(); src.buffer=buf;
+        var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=6500; bp.Q.value=0.5;
+        var g=ctx.createGain(); g.gain.setValueAtTime(v*0.5,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+        src.connect(bp); bp.connect(g); g.connect(musicFilter);
+        src.start(t); src.stop(t+0.14);
+      }catch(e){}
+    }
+    function scheduleBar(barIndex,t0){
+      try{
+        var keyOff = (CH_KEY[chapterIdx]!==undefined)?CH_KEY[chapterIdx]:KEY;
+        var ch=PROG[barIndex%PROG.length].map(function(x){return x+keyOff;});
+        var beat=60/BPM; // 单拍时长(秒)
+        // 贝斯：第1拍落根音(圆舞"咚")，第3拍轻补五度，给低音呼吸
+        bass(ch[0]-24, t0+jit(), beat*2.0, 0.5*vel());
+        bass(ch[0]-17, t0+beat*2+jit(), beat*1.3, 0.34*vel());
+        // 电钢和弦点描：第2、3拍轻拍(圆舞"恰—恰")，留白即深夜孤独
+        var comp=[ch[0],ch[1],ch[2],ch[3]].map(function(x){return x+12;});
+        comp.forEach(function(m,i){ rhodes(m, t0+beat+jit()+i*0.012, beat*1.5, 0.25*vel(), BRIGHT); });
+        if(Math.random()>0.35) rhodes(ch[1]+12, t0+beat*2+jit(), beat*1.3, 0.32*vel(), BRIGHT);
+        // 旋律点缀：奇数小节尾音走一条温柔的高八度五度线
+        if(barIndex%2===1 && Math.random()>0.4){
+          var mel=(Math.random()<0.5)?ch[2]+19:ch[0]+19;
+          rhodes(mel, t0+beat*2+jit(), beat*1.6, 0.28*vel(), BRIGHT+300);
+        }
+        // 刷鼓：第1拍给脉冲，2/3拍轻描(3/4 律动)
+        brush(t0, 0.7);
+        brush(t0+beat, 0.5);
+        brush(t0+beat*2, 0.5);
+        // 张力层：紧张时和弦更亮、刷鼓加密成稳定律动
+        if(tension>0.4){
+          brush(t0+beat*1.5, 0.45);
+          var stab=[ch[0]+2, ch[1]+2, ch[3]+2].map(function(x){return x+12;}); // 加九度色彩推紧张
+          stab.forEach(function(m){ rhodes(m, t0+beat+jit(), beat*1.1, 0.18*vel(), BRIGHT+500); });
+        }
+      }catch(e){ ae(e); }
+    }
+    function shimmer(){
+      try{
+        var t=ctx.currentTime+0.02;
+        [0,4,7,12].forEach(function(semi,i){
+          var o=ctx.createOscillator(); o.type='sine'; o.frequency.value=440*Math.pow(2,semi/12);
+          var g=ctx.createGain();
+          g.gain.setValueAtTime(0.0001,t+i*0.07);
+          g.gain.exponentialRampToValueAtTime(0.10,t+i*0.07+0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.07+0.5);
+          o.connect(g); g.connect(master);
+          o.start(t+i*0.07); o.stop(t+i*0.07+0.55);
+        });
+      }catch(e){}
+    }
+    function beep(f,t,dur,v){
+      try{
+        var o=ctx.createOscillator(); o.type='triangle'; o.frequency.value=f;
+        var g=ctx.createGain();
+        g.gain.setValueAtTime(0.0001,t);
+        g.gain.exponentialRampToValueAtTime(v,t+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+        o.connect(g); g.connect(master);
+        o.start(t); o.stop(t+dur+0.05);
+      }catch(e){}
+    }
+    function sting(type){
+      try{
+        var t=ctx.currentTime+0.01;
+        if(type==='gain'){ beep(659,t,0.18,0.13); beep(880,t+0.10,0.22,0.11); }
+        else { beep(330,t,0.22,0.13); beep(294,t+0.12,0.30,0.11); }
+      }catch(e){}
+    }
+    function tick(){
+      try{
+        tension += (tensionTarget - tension)*0.08;
+        // 紧张时整体更亮(低通上限抬高)，松弛时更暖
+        var cutoff = 4500 + tension*(7000-4500);
+        if(musicFilter) musicFilter.frequency.setTargetAtTime(clamp(cutoff,3000,9000), ctx.currentTime, 0.1);
+      }catch(e){}
+    }
+    function scheduler(){
+      try{
+        var barDur=60/BPM*3; // 3/4 拍：每小节 3 拍
+        while(nextBarTime < ctx.currentTime + 0.2){
+          scheduleBar(barIdx, nextBarTime);
+          nextBarTime += barDur; barIdx++;
+        }
+      }catch(e){}
+    }
+    return {
+      start:function(){
+        ensure();
+        if(!ctx || running) return;
+        running=true;
+        var begin=function(){
+          if(!master) return;
+          master.gain.cancelScheduledValues(ctx.currentTime);
+          master.gain.setValueAtTime(Math.max(0.0001,master.gain.value), ctx.currentTime);
+          master.gain.linearRampToValueAtTime(muted?0.0001:MASTER_VOL, ctx.currentTime+1.6);
+          tension = BASE[chapterIdx]||0.2; tensionTarget = tension;
+          barIdx=0; nextBarTime=ctx.currentTime+0.25;
+          if(timer) clearInterval(timer); if(timer2) clearInterval(timer2);
+          timer=setInterval(scheduler, 25);
+          timer2=setInterval(tick, 50);
+        };
+        // 关键：等 ctx.resume() 真正完成(currentTime 开始推进)后再排程，
+        // 否则 suspended 状态下 currentTime 冻结为 0，小节永远排不进 → 全静音
+        try{ var p=ctx.resume(); if(p&&p.then) p.then(begin); else begin(); }
+        catch(e){ begin(); }
+      },
+      setChapter:function(idx){ chapterIdx=clamp(idx|0,0,BASE.length-1); },
+      setTension:function(t){ tensionTarget=clamp(t,0,1); },
+      baseFor:function(idx){ return BASE[clamp(idx|0,0,BASE.length-1)]; },
+      shimmer:function(){ if(running) shimmer(); },
+      sting:function(type){ if(running) sting(type); },
+      toggleMute:function(){
+        ensure(); muted=!muted;
+        if(master) master.gain.setTargetAtTime(muted?0.0001:MASTER_VOL, ctx.currentTime, 0.15);
+        var btn=document.getElementById('audio-toggle');
+        if(btn) btn.textContent = muted ? '🔇' : '🔊';
+        return muted;
+      },
+      isMuted:function(){ return muted; }
+    };
+  })();
+
+  // ===== 资金变化通知弹窗 =====
+  function showMoneyNotification(delta) {
+    const oldNotif = document.getElementById('money-notif');
+    if (oldNotif) oldNotif.remove();
+    const notif = document.createElement('div');
+    notif.id = 'money-notif';
+    const sign = delta >= 0 ? '+' : '';
+    const cls = delta >= 0 ? 'money-up' : 'money-down';
+    let label = delta >= 0 ? '💰 收入' : '💸 支出';
+    notif.innerHTML = `<span class="icon">${label}</span> <span class="${cls}">${sign}${delta.toLocaleString()}元</span>`;
+    notif.style.cssText =
+      'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.8);' +
+      'background:rgba(27,40,56,0.92);color:white;padding:14px 28px;border-radius:14px;' +
+      'font-size:18px;font-weight:700;letter-spacing:2px;z-index:999;' +
+      'opacity:0;transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);' +
+      'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;' +
+      'backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.1);' +
+      'text-align:center;pointer-events:none';
+    notif.querySelector('.' + cls).style.color = delta >= 0 ? '#4ade80' : '#f87171';
+    document.body.appendChild(notif);
+    MusicEngine.sting(delta >= 0 ? 'gain' : 'low');
+    // 弹入
+    requestAnimationFrame(() => {
+      notif.style.opacity = '1';
+      notif.style.transform = 'translate(-50%,-50%) scale(1)';
+    });
+    // 停留后消失
+    setTimeout(() => {
+      notif.style.opacity = '0';
+      notif.style.transform = 'translate(-50%,-60%) scale(0.9)';
+      setTimeout(() => notif.remove(), 400);
+    }, 1200);
+  }
+
+  // ----- 封面 -----
+  function renderCover() {
+    if (!DATA) return;
+    document.getElementById('book-cover').style.setProperty('--accent', DATA.accent_color||'#d4a844');
+    document.getElementById('cover-subtitle').textContent = DATA.subtitle||'';
+    document.getElementById('cover-core-number').textContent = DATA.core_number||'—';
+    document.getElementById('cover-tagline').textContent = DATA.tagline||'';
+    const hasSave = !!localStorage.getItem(SAVE_KEY);
+    document.getElementById('start-btn').textContent = '开 始 游 戏';
+    const cb = document.getElementById('continue-btn');
+    if (hasSave) { cb.classList.add('show'); } else { cb.classList.remove('show'); }
+    const p = document.getElementById('cover-price-note');
+    p.textContent = DATA.price > 0 ? `💰 第${DATA.part}部 · ¥${DATA.price}` : '🆓 第一部免费 · 纯虚构作品';
+  }
+
+  // ----- 章节目录 -----
+  function renderChapterDir() {
+    const dir = document.getElementById('chapter-dir');
+    dir.innerHTML = getChapters().map((ch,i) => {
+      const isC = i === state.chapter, isD = state.completedChapters.has(i);
+      const s = isC ? 'current' : isD ? 'done' : 'locked';
+      const l = isC ? '📍当前' : isD ? '✅完成' : '🔒';
+      const d = !isD && !isC;
+      return `<button class="chapter-dir-item" onclick="Game.jumpToChapter(${i})"` +
+        (d ? ' disabled style="opacity:0.5;cursor:not-allowed"' : '') +
+        `><div class="status-dot ${s}"></div><div class="dir-title">${ch.title}</div></button>`;
+    }).join('');
+  }
+
+  function toggleChapterDir() {
+    const dir = document.getElementById('chapter-dir');
+    if (dir.style.display === 'block'){dir.style.display='none';return;}
+    renderChapterDir(); dir.style.display='block';
+  }
+
+  function jumpToChapter(idx) {
+    if (state.completedChapters.has(idx) || idx === state.chapter) {
+      document.getElementById('chapter-dir').style.display='none';
+      state.chapter = idx;
+      showScreen('screen-game');
+      startChapter(idx);
+    }
+  }
+
+  // ===== 人名高亮 =====
+  const NAME_LIST = ['杨总','赵总','王总','小雨','前台','社长','老板','张姐','老王',
+    '一笑','小黄','小周','刘总','李总','陈总','吴总','马总','高总','林总'];
+  
+  function highlightNames(text) {
+    let result = text;
+    NAME_LIST.forEach(name => {
+      result = result.replace(new RegExp(name, 'g'), `<span class="name-highlight">${name}</span>`);
+    });
+    return result;
+  }
+
+  function highlightNumbers(text) {
+    return text.replace(/([-+]?\d+\.?\d*)\s*(万|元|块)/g, '<span class="money-glow">$1$2</span>')
+               .replace(/([-+]?\d+)万/g, '<span class="money-glow">$1万</span>');
+  }
+
+  // ===== 打字机效果（按段落依次打字，保持换行） =====
+  function startTypewriter(container) {
+    // 收集所有段落/对话文本元素
+    const items = [];
+    container.querySelectorAll(':scope > p').forEach(el => {
+      const html = el.innerHTML;
+      const text = el.textContent;
+      if (text.trim().length > 3) items.push({ el, html, text });
+    });
+    if (items.length === 0) return;
+
+    state.typing = true;
+    const area = document.getElementById('page-area');
+    area.classList.add('typing-lock');
+
+    // 清空所有段落，保留结构，给每个段落放一个打字机span
+    items.forEach(item => {
+      item.el.innerHTML = '<span class="typewriter-text" data-html="' +
+        item.html.replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '"></span>';
+    });
+
+    let idx = 0, pos = 0;
+
+    function tick() {
+      if (idx >= items.length) {
+        clearInterval(state.typewriterTimer);
+        state.typewriterTimer = null;
+        state.typing = false;
+        area.classList.remove('typing-lock');
+        return;
+      }
+      const item = items[idx];
+      pos++;
+      // 当前段落打完 → 恢复完整HTML，切换到下一段
+      if (pos > item.text.length) {
+        item.el.innerHTML = item.html;
+        idx++;
+        pos = 0;
+      } else {
+        // 当前段落打出字
+        const span = item.el.querySelector('.typewriter-text');
+        if (span) span.textContent = item.text.slice(0, pos);
+      }
+    }
+
+    state.typewriterTimer = setInterval(tick, 18);
+    tick();
+  }
+
+  function skipTypewriter() {
+    if (!state.typing || !state.typewriterTimer) return;
+    clearInterval(state.typewriterTimer);
+    state.typewriterTimer = null;
+    state.typing = false;
+
+    const area = document.getElementById('page-area');
+    area.classList.remove('typing-lock');
+
+    // 所有未完成的打字机span恢复完整HTML
+    document.querySelectorAll('.typewriter-text[data-html]').forEach(el => {
+      const html = el.getAttribute('data-html');
+      if (html) { el.innerHTML = html; }
+      el.classList.add('done');
+    });
+  }
+  function buildChapterPages(ch) {
+    const pages = [];
+    // 每章首屏：代表图 + 章节标题 splash（保证"章首有图"醒目呈现）
+    pages.push({type:'chapterIntro', chapterNum: ch.chapter, title: ch.title, subtitle: ch.subtitle || ''});
+    const N = ch.narrative.length;
+    const D = ch.decisions?.length || 0;
+
+    if (D === 0) {
+      pages.push({type:'narrative', paras:ch.narrative});
+      pages.push({type:'chapterEnd'});
+      return pages;
+    }
+
+    // 将N段叙事均分为(D+1)组
+    const groups = D + 1;
+    const sizes = [];
+    for (let i=0; i<groups; i++) {
+      sizes.push(Math.floor(N/groups) + (i < N%groups ? 1 : 0));
+    }
+    let pIdx = 0;
+    for (let d=0; d<D; d++) {
+      if (sizes[d] > 0) {
+        pages.push({type:'narrative', paras:ch.narrative.slice(pIdx, pIdx+sizes[d])});
+        pIdx += sizes[d];
+      }
+      // 保持数据原顺序，按序标注A/B/C（不随机打乱，攻略/回想可对得上）
+      const choicesOut = ch.decisions[d].choices
+        .map((c, i) => ({...c, label: String.fromCharCode(65 + i)}));
+      pages.push({type:'decision', decIdx:d, scene:ch.decisions[d].scene, choices:choicesOut});
+    }
+    if (pIdx < N) {
+      pages.push({type:'narrative', paras:ch.narrative.slice(pIdx)});
+    }
+    pages.push({type:'chapterEnd', wisdom:ch.wisdom||[], gameTip:ch.game_tip||''});
+    return pages;
+  }
+
+  // ===== 开始新章节 =====
+  function startChapter(chapterIdx) {
+    state.chapter = chapterIdx;
+    MusicEngine.setChapter(chapterIdx);
+    MusicEngine.setTension(MusicEngine.baseFor(chapterIdx));
+    const ch = curChapter();
+    if (!ch) { showEndScreen(); return; }
+
+    document.getElementById('game-subtitle').textContent = `第${ch.chapter}章 · ${ch.title}`;
+    setScene(ch.scenes);
+    updateStatus();
+
+    state.chapterPages = buildChapterPages(ch);
+    state.pageIndex = 0;
+
+    renderPage();
+    saveGame();
+  }
+
+  // ===== 渲染当前页 =====
+  function renderPage() {
+    const area = document.getElementById('page-area');
+    const page = state.chapterPages[state.pageIndex];
+    if (!page) return;
+
+    area.style.cursor = (page.type === 'narrative' || page.type === 'result') ? 'pointer' : 'default';
+
+    if (page.type === 'narrative') renderNarrativePage(area, page);
+    else if (page.type === 'chapterIntro') renderChapterIntroPage(area, page);
+    else if (page.type === 'decision') renderDecisionPage(area, page);
+    else if (page.type === 'result') renderResultPage(area, page);
+    else if (page.type === 'chapterEnd') renderChapterEndPage(area, page);
+
+    // 滚动到顶部
+    area.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  // ===== 文字分类系统：内心OS / 对话 / 叙事 =====
+  const OS_INDICATORS = ['心里盘算','心里咯噔','心里清楚','心里没底','心里一紧','心里一动',
+    '心里想','心想','盘算着','暗想','暗自','琢磨着','我心里','我心想','暗自思忖','暗自庆幸',
+    '我在心里','我心里'];
+
+  function isPureDialogue(text) {
+    const t = text.trim();
+    // 整段都在引号内
+    if (/^["""].+["""]$/.test(t)) return true;
+    return false;
+  }
+
+  function extractSpeaker(text) {
+    // 模式：XXX说："..." / XXX问道："..."
+    const m = text.match(/([^，。！？\s]{1,6})(?:说|道|问|讲|答|骂|吼|嚷|吩咐|指示|叫|叹道|笑道|点头|开口)/);
+    return m ? m[1] : null;
+  }
+
+  function detectDialogueSegments(text) {
+    // 从一段文本中提取引号内的对话内容和引号外的叙事内容
+    const segments = [];
+    const re = /(["「""])([^""」""]+?)(["」""])/g;
+    let lastEnd = 0, match;
+    while ((match = re.exec(text)) !== null) {
+      if (match.index > lastEnd) {
+        segments.push({type:'narration', text: text.slice(lastEnd, match.index)});
+      }
+      segments.push({type:'dialogue', text: match[2]});
+      lastEnd = match.index + match[0].length;
+    }
+    if (lastEnd < text.length) {
+      segments.push({type:'narration', text: text.slice(lastEnd)});
+    }
+    return segments.length > 1 ? segments : null;
+  }
+
+  function detectBoldOS(text) {
+    // 拆分**粗体**内容作为内心OS
+    const segments = [];
+    const re = /\*\*([^*]+)\*\*/g;
+    let lastEnd = 0, match, found = false;
+    while ((match = re.exec(text)) !== null) {
+      found = true;
+      if (match.index > lastEnd) {
+        segments.push({type:'narration', text: text.slice(lastEnd, match.index)});
+      }
+      segments.push({type:'inner_os', text: match[1]});
+      lastEnd = match.index + match[0].length;
+    }
+    if (lastEnd < text.length) {
+      segments.push({type:'narration', text: text.slice(lastEnd)});
+    }
+    return found ? segments : null;
+  }
+
+  function hasOSIndicator(text) {
+    return OS_INDICATORS.some(function(ind) { return text.indexOf(ind) !== -1; });
+  }
+
+  function classifyParagraph(text) {
+    // 1) 纯对话行
+    if (isPureDialogue(text)) {
+      var speaker = extractSpeaker(text);
+      if (speaker) return { type:'dialogue', raw:text, speaker:speaker };
+      // 尝试从引号外内容提取说话人
+      var m2 = text.match(/^["""]?([^，。！？\s""""]{1,6})[：:]/);
+      if (m2) return { type:'dialogue', raw:text, speaker:m2[1] };
+      return { type:'dialogue', raw:text };
+    }
+
+    // 2) 包含**粗体** → 拆分为内心OS片段
+    var boldParts = detectBoldOS(text);
+    if (boldParts) {
+      return { type:'mixed', parts:boldParts };
+    }
+
+    // 3) 包含引号对话内容 → 拆分为对话+叙事片段
+    var hasDialogue = text.indexOf('"') !== -1 || text.indexOf('"') !== -1 || text.indexOf('「') !== -1;
+    if (hasDialogue) {
+      var diaParts = detectDialogueSegments(text);
+      if (diaParts) {
+        return { type:'mixed', parts:diaParts };
+      }
+    }
+
+    // 4) 有内心OS指示词
+    if (hasOSIndicator(text)) {
+      return { type:'inner_os', raw:text };
+    }
+
+    // 5) 默认：纯叙事
+    return { type:'narration', raw:text };
+  }
+
+  // ===== 插图映射：地点关键词 → scenes/*.jpg =====
+  const ILLU_MAP = {
+    0:'报社广告部.jpg', 1:'第2章_必清神鞋办事处.jpg', 2:'第3章_劲牛广告部.jpg',
+    3:'第4章_汉西建材市场.jpg', 4:'第5章_4A广告公司.jpg'
+  };
+  const LOCATION_KEYWORDS = [
+    ['抱冰堂','第2章_抱冰堂报社.jpg'],
+    ['汉正街','第2章_汉正街.jpg'],
+    ['必清神鞋','第2章_必清神鞋办事处.jpg'],
+    ['江汉饭店','第2章_江汉饭店.jpg'],
+    ['江汉饭店','第2章_江汉饭店.jpg'],
+    ['赵总','第2章_必清神鞋办事处.jpg'],
+    ['红牛','第3章_劲牛广告部.jpg'],
+    ['芳总','第3章_劲牛广告部.jpg'],
+    ['苏总','第3章_劲牛广告部.jpg'],
+    ['劲牛','第3章_劲牛广告部.jpg'],
+    ['武汉大学','第3章_武汉大学.jpg'],
+    ['汉西建材市场','第4章_汉西建材市场.jpg'],
+    ['SH家具城','第4章_汉西建材市场.jpg'],
+    ['家具城','第4章_汉西建材市场.jpg'],
+    ['营主任','第4章_汉西建材市场.jpg'],
+    ['非总','第4章_汉西建材市场.jpg'],
+    ['老通城','第5章_老通城.jpg'],
+    ['4A','第5章_4A广告公司.jpg'],
+    ['奥美','第5章_4A广告公司.jpg'],
+    ['智威汤逊','第5章_4A广告公司.jpg'],
+    ['电通','第5章_4A广告公司.jpg'],
+    ['ZIPPO','第5章_4A广告公司.jpg'],
+    ['出租屋','出租屋.jpg'],
+    ['宿舍','出租屋.jpg'],
+    ['人才市场','人才市场.jpg'],
+    ['招聘','人才市场.jpg'],
+    ['求职','人才市场.jpg'],
+    ['简历','人才市场.jpg'],
+    ['报社','报社广告部.jpg'],
+    ['广告部','报社广告部.jpg'],
+    ['杨总','报社广告部.jpg'],
+    ['编辑部','报社广告部.jpg'],
+    ['咖啡厅','咖啡厅.jpg'],
+    ['咖啡','咖啡厅.jpg']
+  ];
+  function getIllustrationForPage(page, chIdx) {
+    // 每章首屏强制显示该章代表图（保证"章首有图"）
+    if (state.pageIndex === 0) return 'scenes/' + (ILLU_MAP[chIdx] || ILLU_MAP[0]);
+    let text = '';
+    if (page.type === 'decision') text = page.scene || '';
+    else if (page.type === 'narrative') text = (page.paras || []).join(' ');
+    for (let i = 0; i < LOCATION_KEYWORDS.length; i++) {
+      if (text.indexOf(LOCATION_KEYWORDS[i][0]) !== -1) return 'scenes/' + LOCATION_KEYWORDS[i][1];
+    }
+    return 'scenes/' + (ILLU_MAP[chIdx] || ILLU_MAP[0]);
+  }
+
+  function renderChapterIntroPage(area, page) {
+    MusicEngine.setTension(MusicEngine.baseFor(state.chapter) * 0.7);
+    const ch = curChapter();
+    const img = 'scenes/' + (ILLU_MAP[state.chapter] || ILLU_MAP[0]);
+    let html = '<div class="chapter-intro">';
+    html += '<img class="chapter-intro-illu" src="' + img + '" alt="">';
+    html += '<div class="chapter-intro-btn" onclick="Game.advancePage(event)">进入本章 ▶</div>';
+    html += '<div class="chapter-intro-overlay">';
+    html += '<div class="chapter-intro-num">第' + page.chapterNum + '章</div>';
+    html += '<div class="chapter-intro-title">' + (page.title || (ch && ch.title) || '') + '</div>';
+    if (page.subtitle) html += '<div class="chapter-intro-sub">' + page.subtitle + '</div>';
+    html += '<div class="chapter-intro-hint">轻触任意处，进入本章 ▾</div>';
+    html += '</div></div>';
+    area.innerHTML = html;
+  }
+
+  function renderNarrativePage(area, page) {
+    const total = state.chapterPages.length;
+    const isLastNarrative = state.pageIndex === total - 2;
+    MusicEngine.setTension(MusicEngine.baseFor(state.chapter));
+    const susLines = ['前面还有什么在等着他……','命运的齿轮开始转动……','他不知道，更大的挑战还在后面……',
+      '这一步跨出去，就再也回不了头了……','机会，总是留给有准备的人……'];
+
+    // 保留精装书容器（420px + 左边栏 + 阴影），与封面尺寸/框感完全一致，不进入全宽 immersive
+
+    let html = '<div class="narrative-page">';
+    html += '<img class="page-illu" src="' + getIllustrationForPage(page, state.chapter) + '" alt="">';
+    html += `<div class="narrative-text" id="narrative-${state.pageIndex}">`;
+
+    page.paras.forEach(function(p) {
+      var cls = classifyParagraph(p);
+
+      if (cls.type === 'narration') {
+        html += '<p class="para-narration">' + highlightNames(highlightNumbers(p)) + '</p>';
+
+      } else if (cls.type === 'dialogue') {
+        var sp = cls.speaker || '';
+        var tag = sp ? '<span class="speaker-tag">' + sp + '</span>' : '';
+        // 去掉外层引号
+        var diaText = p.replace(/^["""]/, '').replace(/["""]$/, '');
+        html += '<p class="para-dialogue">' + tag + highlightNames(highlightNumbers(diaText)) + '</p>';
+
+      } else if (cls.type === 'inner_os') {
+        var osText = highlightNames(highlightNumbers(p.replace(/\*\*/g,'')));
+        html += '<p class="para-inner-os">&#x1f4ad; ' + osText + '</p>';
+
+      } else if (cls.type === 'mixed') {
+        var parts = cls.parts;
+        var mixHtml = '';
+        parts.forEach(function(part) {
+          if (part.type === 'narration') {
+            mixHtml += '<span class="inline-dialogue-prefix">' + highlightNames(highlightNumbers(part.text)) + '</span>';
+          } else if (part.type === 'dialogue') {
+            mixHtml += '<span class="inline-dialogue">&#xab;' + highlightNames(highlightNumbers(part.text)) + '&#xbb;</span>';
+          } else if (part.type === 'inner_os') {
+            mixHtml += '<span class="inline-os">' + highlightNames(highlightNumbers(part.text)) + '</span>';
+          }
+        });
+        html += '<p class="para-mixed">' + mixHtml + '</p>';
+      }
+    });
+
+    html += '</div>';
+
+    html += '<div class="page-footer">';
+    html += `<div class="page-arrow">▼</div>`;
+    html += `<div class="page-counter">— 点击继续阅读 —</div>`;
+    if (!isLastNarrative) {
+      html += `<div class="suspense-line">${susLines[(state.pageIndex + 1) % susLines.length]}</div>`;
+    }
+    html += '</div></div>';
+    area.innerHTML = html;
+
+    // 启动打字机（短段落不打，>30字才打）
+    const textEl = document.getElementById(`narrative-${state.pageIndex}`);
+    if (textEl && textEl.textContent.length > 30) {
+      startTypewriter(textEl);
+    }
+  }
+
+  function renderDecisionPage(area, page) {
+    MusicEngine.setTension(MusicEngine.baseFor(state.chapter) + 0.35);
+    let html = '<div class="decision-page">';
+    html += '<img class="page-illu" src="' + getIllustrationForPage(page, state.chapter) + '" alt="">';
+    html += `<div class="decision-scene">${page.scene}</div>`;
+    html += '<div class="choices">';
+    page.choices.forEach((c, ci) => {
+      const goldDot = c.type === 'real' ? '<span class="gold-dot"></span>' : '';
+      html += `<button class="choice-btn" style="animation-delay:${ci*80}ms" onclick="Game.makeChoice(${ci}, event)">` +
+        `${goldDot}<span class="clabel">${c.label}.</span> ${c.text}</button>`;
+    });
+    html += '</div></div>';
+    area.innerHTML = html;
+  }
+
+  function renderResultPage(area, page) {
+    // 结果页有冲击力——大字 + 关键信息
+    const c = page.choice;
+    const resultClass = c.type === 'real' ? 'good' : (c.type === 'fiction' ? 'neutral' : 'neutral');
+    // 从result中提取关键信息：第一句或关键词
+    const firstSentence = c.result.split(/[。！]/)[0];
+    const remaining = c.result.substring(firstSentence.length);
+
+    let html = '<div class="result-page">';
+    html += `<div class="result-big ${resultClass}">${c.label}. ${firstSentence}</div>`;
+    if (remaining) {
+      html += `<div class="result-detail"><strong>结果：</strong>${remaining}</div>`;
+    }
+    html += `<div class="result-sub">▼ 点击继续</div>`;
+    html += '</div>';
+    area.innerHTML = html;
+  }
+
+  function renderChapterEndPage(area, page) {
+    const ch = curChapter();
+    let html = '<div class="chapter-end-page">';
+
+    // 已收集心法
+    const wisdoms = page.wisdom || [];
+    if (wisdoms.length > 0) {
+      html += '<h3>📖 本章心法</h3><div class="wisdom-summary">';
+      wisdoms.forEach((w, i) => {
+        const selected = state.choiceHistory.find(ch2 => ch2.chapter === getChapterNum() && ch2.decisionIdx === i);
+        const isReal = selected?.type === 'real';
+        html += `<div class="wisdom-card-mini">
+          <div class="wc-title">${isReal ? '✅ 书中心法' : '🌀 虚构感悟'}</div>
+          <div class="wc-body">${w.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')}</div>
+        </div>`;
+      });
+      html += '</div>';
+    }
+
+    // 🎮 游戏提示
+    if (page.gameTip) {
+      html += `<div class="game-tip">🎮 ${page.gameTip}</div>`;
+    }
+
+    // 资金变动（如果有）
+    const mh = state.moneyHistory;
+    const last = mh[mh.length-1] || 0;
+    const first = mh[0] || 0;
+    if (last !== first) {
+      const diff = last - first;
+      html += `<div style="text-align:center;font-size:13px;margin-bottom:12px;color:${diff>=0?'#2d8a4e':'#c0392b'}">` +
+        `💰 资金变动：${diff>=0?'+':''}${(diff/10000).toFixed(1)}万（当前${last>=0?'+':''}${(last/10000).toFixed(1)}万）</div>`;
+    }
+
+    html += `<button class="chapter-end-btn" onclick="Game.goToCompass()">查看章末结算 →</button>`;
+    html += '</div>';
+    area.innerHTML = html;
+  }
+
+  // ===== 翻页/交互 =====
+  function advancePage(e) {
+    if (e && e.target && e.target.tagName === 'BUTTON') return;
+
+    // 打字中→点击跳过打字，翻到完整文本
+    if (state.typing) {
+      skipTypewriter();
+      return;
+    }
+
+    const page = state.chapterPages?.[state.pageIndex];
+    if (!page) return;
+
+    if (page.type === 'narrative' || page.type === 'result' || page.type === 'chapterIntro') {
+      playClickSound();
+      state.pageIndex++;
+      if (state.pageIndex >= state.chapterPages.length) {
+        finishChapter();
+        return;
+      }
+      renderPage();
+    }
+  }
+
+  // ===== 选择决策 =====
+  function makeChoice(choiceIdx, event) {
+    if (event) event.stopPropagation();
+    playClickSound();
+
+    const ch = curChapter();
+    const page = state.chapterPages[state.pageIndex];
+    if (!page || page.type !== 'decision') return;
+
+    const c = page.choices[choiceIdx];
+
+    // 更新状态
+    const moneyDelta = c.money || 0;
+    state.money += moneyDelta;
+    state.moneyHistory.push(state.money);
+    state.knowledge += 1;
+    state.totalDecisions += 1;
+
+    const dim = inferCompass(c);
+    if (dim && state.compass.hasOwnProperty(dim)) state.compass[dim] += 1;
+
+    state.choiceHistory.push({
+      chapter: getChapterNum(), decisionIdx: page.decIdx,
+      label: c.label, text: c.text, type: c.type, result: c.result,
+      money: moneyDelta
+    });
+
+    if (DESTINY_CHAPTERS.includes(getChapterNum()) && c.type === 'real') {
+      state.destinyHits.add(getChapterNum());
+    }
+
+    updateStatus();
+    saveGame();
+
+    // 资金变化闪动通知
+    if (moneyDelta !== 0) {
+      showMoneyNotification(moneyDelta);
+    }
+    // 做出选择：明亮和声闪现，张力回落到本章基线
+    MusicEngine.shimmer();
+    MusicEngine.setTension(MusicEngine.baseFor(state.chapter));
+
+    // 将当前页替换为结果页
+    state.chapterPages[state.pageIndex] = {
+      type: 'result',
+      choice: c,
+      decIdx: page.decIdx
+    };
+    renderPage();
+  }
+
+  // ===== 下一章罗盘 =====
+  function goToCompass() {
+    state.completedChapters.add(state.chapter);
+    saveGame();
+
+    const ch = curChapter();
+    const chapters = getChapters();
+
+    if (state.chapter >= chapters.length - 1) {
+      showEndScreen();
+      return;
+    }
+
+    // 展示罗盘
+    showScreen('screen-compass');
+    document.getElementById('compass-chapter-title').textContent = ch.title;
+    document.getElementById('compass-year').textContent = `第${ch.chapter}章`;
+
+    const total = state.totalDecisions || 1;
+    const dims = {
+      '⚡ 冒险': state.compass.adventure/total, '🎯 务实': state.compass.pragmatic/total,
+      '❤️ 人情': state.compass.guanxi/total, '💰 利益': state.compass.profit/total
+    };
+    const entries = Object.entries(dims);
+    const maxDim = entries.reduce((a,b) => a[1]>b[1]?a:b);
+    const dimColors = {'⚡ 冒险':'#ff6b35','🎯 务实':'#4a90d9','❤️ 人情':'#e74c8a','💰 利益':'#f0c040'};
+    const dimDescs = {
+      '⚡ 冒险':'你像一把刀，锋利但容易折断。敢赌敢拼是你的底色。',
+      '🎯 务实':'你稳得像块石头，雷打不动。每一步都踩实了再走。',
+      '❤️ 人情':'你走到哪都有人帮你。关系是你最大的资产。',
+      '💰 利益':'你什么都算得很清楚。只做性价比最高的事。'
+    };
+
+    document.getElementById('compass-dominant').innerHTML =
+      `当前主导风格：<strong style="color:${dimColors[maxDim[0]]}">${maxDim[0]}</strong>（占 ${(maxDim[1]*100).toFixed(0)}%）`;
+    document.getElementById('compass-desc').textContent = dimDescs[maxDim[0]] || '你的风格正在形成中……';
+
+    let barHtml = '';
+    entries.forEach(([name,val]) => {
+      const pct = Math.round(val*100);
+      const color = {'⚡ 冒险':'bar-adv','🎯 务实':'bar-pra','❤️ 人情':'bar-gua','💰 利益':'bar-pro'}[name]||'bar-pra';
+      barHtml += `<div class="compass-dim-bar-item"><div class="bar-label">${name}</div>` +
+        `<div class="bar-track"><div class="bar-fill ${color}" style="width:${pct}%"></div></div>` +
+        `<div class="bar-val">${pct}%</div></div>`;
+    });
+    document.getElementById('compass-dim-bar').innerHTML = barHtml;
+
+    const values = Object.values(dims);
+    const balanced = (Math.max(...values) - Math.min(...values)) < 0.3;
+    document.getElementById('compass-balance').textContent = balanced
+      ? '你的风格很多变，是个多面手——不拘一格，随机应变。'
+      : Math.max(...values) > 0.6
+        ? '你的风格非常鲜明！倾向明显，在别人眼里你很有特点。'
+        : '你的风格正在逐渐形成中……';
+
+    // 命运标记
+    renderDestinyMarkers();
+    renderCompassChart(dims);
+
+    // 资金走势：提前到章末罗盘，复用终章 money-chart 样式
+    const balEl = document.getElementById('compass-balance');
+    const oldCurve = balEl.parentNode.querySelector('.compass-money');
+    if (oldCurve) oldCurve.remove();
+    const mh = state.moneyHistory;
+    const maxV = Math.max(...mh.map(Math.abs), 1);
+    const curveBars = mh.map((v, i) =>
+      `<div class="bar ${v < 0 ? 'negative' : ''}" style="height:${Math.max(Math.abs(v) / maxV * 100, 3)}%" title="决策${i}: ${v >= 0 ? '+' : ''}${v}元"></div>`
+    ).join('');
+    balEl.insertAdjacentHTML('afterend',
+      `<div class="compass-money" style="margin-top:14px">` +
+      `<div style="font-size:12px;color:#b8860b;font-weight:600;margin-bottom:6px;letter-spacing:1px">💰 资金走势</div>` +
+      `<div class="money-chart" style="height:56px;align-items:flex-end;gap:2px;padding:2px 0 0">${curveBars}</div>` +
+      `<div style="text-align:center;font-size:11px;color:#6b6358;margin-top:4px">起始 ${mh[0] >= 0 ? '+' : ''}${mh[0]}元 → 当前 ${state.money >= 0 ? '+' : ''}${state.money.toLocaleString()}元</div>` +
+      `</div>`);
+
+    document.getElementById('compass-next').textContent = `继续第${ch.chapter + 1}章 →`;
+    document.getElementById('compass-next').onclick = () => {
+      showScreen('screen-game');
+      startChapter(state.chapter + 1);
+    };
+
+    // 章末罗盘页存档——确保关掉重开后回到此状态
+    saveGame();
+  }
+
+  function renderDestinyMarkers() {
+    const container = document.getElementById('destiny-markers');
+    const chapters = getChapters();
+    container.innerHTML = DESTINY_CHAPTERS.filter(chNum => chapters.some(c => c.chapter===chNum))
+      .map(chNum => `<div class="destiny-marker ${state.destinyHits.has(chNum)?'hit':'miss'}" title="第${chNum}章">${chNum}</div>`)
+      .join('') || '<span style="font-size:11px;color:#8b8173">当前部分暂无命运节点</span>';
+  }
+
+  function renderCompassChart(dims) {
+    const svg = document.getElementById('compass-svg');
+    const w = svg.clientWidth || 280;
+    const cx=w/2, cy=w/2, r=w/2.5;
+    const angles = [-90,0,90,180].map(d=>d*Math.PI/180);
+    const dimNames = ['⚡ 冒险','🎯 务实','❤️ 人情','💰 利益'];
+    const values = ['adventure','pragmatic','guanxi','profit']
+      .map(k=>Math.max(0.05, state.totalDecisions>0 ? state.compass[k]/state.totalDecisions : 0.1));
+
+    const rings = [0.25,0.5,0.75,1.0];
+    let inner = rings.map(s => `<polygon points="${angles.map(a=>{
+      return (cx+r*s*Math.cos(a)).toFixed(1)+','+(cy+r*s*Math.sin(a)).toFixed(1);
+    }).join(' ')}" fill="none" stroke="#d5cfc5" stroke-width="1"/>`).join('') +
+    angles.map((a,i)=>{
+      const x=cx+r*Math.cos(a), y=cy+r*Math.sin(a);
+      return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#d5cfc5" stroke-width="1"/>`+
+        `<text x="${cx+(r+22)*Math.cos(a)}" y="${cy+(r+22)*Math.sin(a)}" text-anchor="middle" dominant-baseline="middle" fill="#8b949e" font-size="11">${dimNames[i]}</text>`;
+    }).join('');
+
+    const pp = angles.map((a,i)=>{
+      return (cx+r*values[i]*Math.cos(a)).toFixed(1)+','+(cy+r*values[i]*Math.sin(a)).toFixed(1);
+    }).join(' ');
+
+    svg.innerHTML = inner +
+      `<polygon points="${pp}" fill="rgba(255,107,53,0.2)" stroke="#ff6b35" stroke-width="2"><animate attributeName="opacity" from="0" to="1" dur="0.6s" fill="freeze"/></polygon>` +
+      angles.map((a,i)=>{
+        const x=cx+r*values[i]*Math.cos(a), y=cy+r*values[i]*Math.sin(a);
+        return `<circle cx="${x}" cy="${y}" r="4" fill="#ff6b35" opacity="0"><animate attributeName="opacity" from="0" to="1" dur="0.6s" begin="0.3s" fill="freeze"/></circle>`;
+      }).join('') +
+      `<text x="${cx}" y="${cy+2}" text-anchor="middle" dominant-baseline="middle" fill="#8b8173" font-size="10">选择罗盘</text>`;
+  }
+
+  // 注意：这里的 finishChapter 实际被 goToCompass 替代
+  // 但保留原函数让老兼容代码可能调用时不报错
+  function finishChapter() { goToCompass(); }
+
+  // ===== 终章 =====
+  function showEndScreen() {
+    showScreen('screen-end');
+    const container = document.getElementById('end-review-content');
+    const chapters = getChapters();
+    let html = '';
+
+    // ===== 资金曲线 =====
+    {
+      const mh = state.moneyHistory;
+      const maxVal = Math.max(...mh.map(Math.abs), 1);
+      const bars = mh.map((v, i) => {
+        const h = Math.abs(v) / maxVal * 100;
+        const isNeg = v < 0;
+        return `<div class="bar ${isNeg?'negative':''}" style="height:${Math.max(h,3)}%" title="决策${i}: ${v>=0?'+':''}${v}元"></div>`;
+      }).join('');
+      html += '<div class="review-section"><h3>💰 资金曲线</h3><div class="money-chart" style="height:80px;align-items:flex-end;gap:2px;padding:2px 0 0;margin-bottom:4px">' +
+        bars + '</div>' +
+        `<div style="text-align:center;font-size:12px;color:#6b6358;line-height:1.8">` +
+        `起始: <strong>${mh[0]>=0?'+':''}${mh[0]}元</strong> → 最终: <strong style="color:${state.money>=0?'#2d8a4e':'#c0392b'}">${state.money>=0?'+':''}${state.money.toLocaleString()}元</strong></div></div>`;
+    }
+
+    const rank = calculateRank();
+    html += `<div class="review-section" style="text-align:center"><div class="rank-badge" style="background:${rank.bg};color:${rank.fg}">${rank.emoji} ${rank.title}</div><p style="margin:12px 0;font-size:13px;color:#6b6358">${rank.desc}</p></div>`;
+
+    const destInPart = DESTINY_CHAPTERS.filter(c=>chapters.some(cc=>cc.chapter===c));
+    const hitCount = destInPart.filter(c=>state.destinyHits.has(c)).length;
+    const destDesc = {0:'😅 人生如戏——关键节点一次都没走对，但谁说走弯路不是风景？',1:'🥉 我尽力了——至少在一个关键节点上做出了正确的选择。',2:'🥈 跌跌撞撞——一半对一半错，这才是真实的人生。',3:'🥇 逆风翻盘——你证明了：选择比努力更重要。',4:'🏆 职场赢家——大部分关键决策都走对了，成功不是偶然。',5:'💎 打工皇帝——每一步都踩在了点子上，简直是小雨本雨！'}[hitCount]||'😅 人生如戏';
+    html += `<div class="review-section"><h3>🔮 命运分支（${hitCount}/${destInPart.length}）</h3><p style="font-size:13px;color:#6b6358;line-height:1.8">${destDesc}</p></div>`;
+
+    html += '<div class="review-section"><h3>📝 选择回顾</h3>';
+    state.choiceHistory.forEach(ch => {
+      const m = ch.money || 0;
+      const mStr = m !== 0 ? (m>0?` <span style="color:#2d8a4e">+${m.toLocaleString()}元</span>`:` <span style="color:#c0392b">${m.toLocaleString()}元</span>`) : '';
+      html += `<div class="choice-history"><div class="ch-level">${ch.type==='real'?'✅':'🌀'} 第${ch.chapter}章 · 决策${ch.decisionIdx+1}</div><div class="ch-choice">${ch.label}. ${ch.text}</div>${mStr ? `<div class="ch-money">💰 ${mStr}</div>` : ''}</div>`;
+    });
+    html += '</div>';
+
+    const allWisdom = [];
+    chapters.forEach(ch => { if(ch.wisdom) ch.wisdom.forEach(w=>allWisdom.push(w)); });
+    html += '<div class="review-section"><h3>🧠 商业心法</h3><ol class="wisdom-list">';
+    allWisdom.forEach(w => html += `<li>${w.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')}</li>`);
+    html += '</ol></div>';
+
+    const items = getDominantCompass();
+    html += '<div class="review-section"><h3>🧭 决策风格</h3>';
+    items.forEach(i => html += `<div style="font-size:12px;color:#6b6358;line-height:2">${i.k}: ${(i.v*100).toFixed(0)}%</div>`);
+    html += '</div>';
+
+    const sign = state.money>=0?'+':'';
+    html += `<div class="review-section" style="text-align:center"><div class="end-stats" style="justify-content:center;margin-bottom:0">
+      <div class="end-stat"><div class="val" style="color:#b8860b">${state.knowledge}</div><div class="label">知识点</div></div>
+      <div class="end-stat"><div class="val">${state.choiceHistory.length}</div><div class="label">决策次数</div></div>
+    </div></div>`;
+
+    // ===== 悬念页：下集预告 =====
+    const NEXT_PARTS = {
+      1: { title:'创业崩塌', core:'-150万', tagline:'承包报社，资金链断裂，负债百万', price:'¥4.99', desc:'从广告状元到负债百万，他的人生即将跌入谷底……命运转折，才刚刚开始。', color:'#8b4513' },
+      2: { title:'绝地反击', core:'+150万', tagline:'从装修苦力到设计师，三年还清', price:'¥4.99', desc:'在装修工地的粉尘中，他找到了另一条路……用设计改变命运，从零开始。', color:'#e67e22' },
+      3: { title:'A集团风云', core:'三线作战', tagline:'打工皇帝，企划/工程/广告全掌控', price:'¥6.99', desc:'从街头业务员到集团高管，他即将面对比广告更难缠的办公室政治……', color:'#1b2838' },
+      4: { title:'人生跃迁', core:'再出发', tagline:'高管之路，危机公关，重新定义', price:'¥6.99', desc:'站在人生巅峰的他，选择了另一种活法……最后一战，为自己而战。', color:'#2d5a3e' }
+    };
+    const np = DATA.part < 5 ? NEXT_PARTS[DATA.part] : null;
+
+    html += '<div class="cliffhanger">';
+    if (np) {
+      // 有下一部 → 悬念预告
+      html += `<div class="ch-sep"></div>`;
+      html += `<div class="ch-label">📺 下 集 预 告</div>`;
+      html += `<div class="ch-next-title">第${DATA.part+1}部 · ${np.title}</div>`;
+      html += `<div class="ch-core" style="color:${np.color}">${np.core}</div>`;
+      html += `<div class="ch-tagline">${np.tagline}</div>`;
+      html += `<div class="ch-desc">"${np.desc}"</div>`;
+      html += `<div class="ch-cta">💰 ${np.price} 解锁续集</div>`;
+      html += `<div class="ch-footnote">纯虚构作品 · 灵感来自天涯社区</div>`;
+    } else {
+      // 第5部 → 全剧终
+      html += `<div class="ch-sep"></div>`;
+      html += `<div class="ch-label">📖 全 剧 终</div>`;
+      html += `<div class="ch-next-title">打工皇帝的故事到此结束</div>`;
+      html += `<div class="ch-desc ch-final-msg">感谢你一路陪伴小雨走过24章人生。<br>每一个选择，都让这个故事变得独一无二。</div>`;
+    }
+    html += `<div class="ch-sep" style="margin-top:16px"></div>`;
+    html += `<button class="restart-btn" onclick="Game.restartGame()">🔄 重新开始</button>`;
+    html += '</div>';
+
+    container.innerHTML = html;
+    // 写入跨部存档，下一部可以继承资金
+    writeCrossSave();
+    clearSave();
+  }
+
+  function calculateRank() {
+    const chapters = getChapters();
+    const destInPart = DESTINY_CHAPTERS.filter(c=>chapters.some(cc=>cc.chapter===c));
+    const hit = destInPart.filter(c=>state.destinyHits.has(c)).length;
+    const r = destInPart.length>0 ? hit/destInPart.length : 0;
+    if(r>=1) return {emoji:'💎',title:'打工皇帝',bg:'#1b2838',fg:'#d4a844',desc:'每一步都踩在了点子上——如果这是真实人生，你已经站在了商业世界的顶端。'};
+    if(r>=0.8) return {emoji:'🏆',title:'职场赢家',bg:'#2d8a4e',fg:'white',desc:'大部分关键决策都走对了。成功不是偶然，是你判断力的体现。'};
+    if(r>=0.5) return {emoji:'🥇',title:'逆风翻盘',bg:'#e67e22',fg:'white',desc:'你证明了：选择比努力更重要。即使在逆境中也能找到正确的路。'};
+    if(r>=0.3) return {emoji:'🥈',title:'跌跌撞撞',bg:'#8b8173',fg:'white',desc:'一半对一半错——这才是真实的人生。重要的不是你摔了多少次，而是每次都能站起来。'};
+    if(r>0) return {emoji:'🥉',title:'我尽力了',bg:'#a09888',fg:'white',desc:'至少在一个关键节点上做出了正确的选择。下次会更好。'};
+    return {emoji:'😅',title:'人生如戏',bg:'#d5cfc5',fg:'#6b6358',desc:'关键节点一次都没走对？没关系，游戏可以重来，人生也可以重新出发。'};
+  }
+
+  // ----- 启动 / 重启 -----
+  function startGame(forceNew) {
+    if (!forceNew && loadGame() && state.chapter >= 0) { /* 继续 */ }
+    else {
+      // 新游戏：检查是否有前部资金传承
+      const cross = readCrossSave();
+      const initMoney = cross ? cross.money : 0;
+      state.chapter = 0; state.money = initMoney; state.knowledge = 0;
+      state.choiceHistory = []; state.moneyHistory = [initMoney];
+      state.compass = {adventure:0,pragmatic:0,guanxi:0,profit:0};
+      state.totalDecisions = 0; state.completedChapters = new Set(); state.destinyHits = new Set();
+      clearSave();
+    }
+    showScreen('screen-game');
+    MusicEngine.start();
+    startChapter(state.chapter);
+  }
+
+  function restartGame() {
+    clearSave();
+    const cross = readCrossSave();
+    const initMoney = cross ? cross.money : 0;
+    state.chapter = 0; state.money = initMoney; state.knowledge = 0;
+    state.choiceHistory = []; state.moneyHistory = [initMoney];
+    state.compass = {adventure:0,pragmatic:0,guanxi:0,profit:0};
+    state.totalDecisions = 0; state.completedChapters = new Set(); state.destinyHits = new Set();
+    showScreen('screen-start');
+    renderCover();
+  }
+
+  // ----- 公开API -----
+  return {
+    startGame, restartGame, renderCover,
+    toggleChapterDir, jumpToChapter,
+    advancePage, makeChoice, goToCompass,
+    toggleMute: MusicEngine.toggleMute
+  };
+
+})();
+
+// ===== 页面加载 =====
+(function init() {
+  if (!DATA) {
+    document.body.innerHTML = '<div style="text-align:center;padding:40px;color:#c0392b">错误：未加载游戏数据 (window.__GAME_DATA__ 为空)</div>';
+    return;
+  }
+  Game.renderCover && Game.renderCover();
+})();
+</script>
+</body>
+</html>

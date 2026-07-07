@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>午夜 City Pop · 试听</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(circle at 50% 20%, #2a2440 0%, #15121f 55%, #0c0a14 100%);
+    color: #efe9ff; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .wrap { width: 100%; max-width: 460px; text-align: center; }
+  h1 { font-size: 22px; font-weight: 600; letter-spacing: 1px; margin-bottom: 6px; }
+  .sub { font-size: 12.5px; color: #b3a8d6; line-height: 1.7; margin-bottom: 28px; }
+  .disc {
+    width: 150px; height: 150px; border-radius: 50%; margin: 0 auto 26px;
+    background: conic-gradient(from 0deg, #ff6ec7, #7873f5, #4ad7d9, #ff6ec7);
+    box-shadow: 0 0 40px rgba(120,115,245,0.45), inset 0 0 30px rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 54px; color: #fff; position: relative;
+  }
+  .disc::after {
+    content: ""; position: absolute; width: 46px; height: 46px; border-radius: 50%;
+    background: #15121f; box-shadow: inset 0 0 8px rgba(0,0,0,0.6);
+  }
+  .disc.spin { animation: spin 4s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .play {
+    width: 100%; padding: 16px; font-size: 18px; font-weight: 600; cursor: pointer;
+    border: none; border-radius: 14px; color: #fff;
+    background: linear-gradient(135deg, #ff6ec7, #7873f5);
+    box-shadow: 0 8px 22px rgba(120,115,245,0.45); transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .play:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(120,115,245,0.55); }
+  .play:active { transform: translateY(0); }
+  .open {
+    margin-top: 14px; width: 100%; padding: 11px; font-size: 13px; cursor: pointer;
+    border: 1px solid #4a4470; border-radius: 12px; color: #cdc4ee; background: transparent;
+    transition: background .15s ease;
+  }
+  .open:hover { background: rgba(255,255,255,0.06); }
+  .warn {
+    margin-top: 18px; padding: 12px 14px; font-size: 13px; line-height: 1.6; text-align: left;
+    border-radius: 10px; background: rgba(255,90,90,0.12); border: 1px solid rgba(255,90,90,0.4); color: #ffb3b3;
+  }
+  .warn b { color: #ffd0d0; }
+  .status {
+    margin-top: 18px; padding: 10px 14px; font-size: 12.5px; font-family: ui-monospace, Menlo, Consolas, monospace;
+    color: #9d93c4; background: rgba(255,255,255,0.04); border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.07); min-height: 40px; line-height: 1.5; word-break: break-all;
+  }
+  .tip { margin-top: 16px; font-size: 11.5px; color: #7d74a3; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>午夜 City Pop · 3/4 圆舞叙事</h1>
+    <p class="sub">原创和声进行 · 致敬当山瞳《Behind You》<br>Fmaj7–Em7–Dm7–Gm7–C7–Am7–Dm7–G7 · 72BPM · Rhodes + 走低贝斯 + 轻刷鼓</p>
+    <div class="disc" id="disc">♪</div>
+    <button id="playBtn" class="play">▶ 播放</button>
+    <button id="openBtn" class="open">在本机浏览器新标签打开本文件</button>
+    <div id="warn" class="warn" style="display:none"></div>
+    <div id="status" class="status">状态：待命 — 点上方按钮开始</div>
+    <p class="tip">听不到？确认：① 用 Chrome/Edge 打开（工作区预览会禁用音频）；② 系统音量/扬声器正常；③ 浏览器未对该站点静音。</p>
+  </div>
+
+<script>
+// ===== 完整 MusicEngine（从游戏主文件零修改提取）=====
+var MusicEngine = (function(){
+  var ctx=null, master=null, comp=null, musicFilter=null, conv=null, revGain=null, vinylGain=null;
+  var muted=false, running=false;
+  var tension=0.2, tensionTarget=0.2;
+  var chapterIdx=0;
+  var timer=null, timer2=null, barIdx=0, nextBarTime=0;
+  var MASTER_VOL=0.78;
+  var BASE=[0.12,0.20,0.30,0.40,0.26];
+  var CH_KEY=[ -3, -5, -2, -4, 0 ];
+  var PROG=[
+    [65,69,72,76], [64,67,71,74], [62,65,69,72], [67,70,74,77],
+    [60,64,67,70], [69,72,76,79], [62,65,69,72], [67,71,74,77]
+  ];
+  var BPM=72, KEY=-3, BRIGHT=2400, REV_WET=0.30, VINYL=0.010;
+  function mtof(m){ return 440*Math.pow(2,(m-69)/12); }
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function jit(){ return (Math.random()*2-1)*0.025; }
+  function vel(){ return 0.72+Math.random()*0.28; }
+  function ae(e){ try{ var m=(e&&e.message)||String(e); console.error('[MusicEngine]', m); if(typeof window!=='undefined' && window.__audioError) window.__audioError(m); }catch(_){} }
+  function makeIR(sec,decay){
+    try{
+      var rate=ctx.sampleRate, len=Math.floor(rate*sec), buf=ctx.createBuffer(2,len,rate), ch,d,i;
+      for(ch=0;ch<2;ch++){ d=buf.getChannelData(ch);
+        for(i=0;i<len;i++){ d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); } }
+      return buf;
+    }catch(e){ return null; }
+  }
+  function ensure(){
+    try{
+      if(!ctx){
+        ctx = _audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+        _audioCtx = ctx;
+        master = ctx.createGain(); master.gain.value=MASTER_VOL;
+        master.connect(ctx.destination);
+        musicFilter = ctx.createBiquadFilter(); musicFilter.type='lowpass'; musicFilter.frequency.value=6000;
+        musicFilter.connect(master);
+        conv = ctx.createConvolver(); conv.buffer=makeIR(2.6,2.6);
+        revGain = ctx.createGain(); revGain.gain.value=REV_WET; conv.connect(revGain); revGain.connect(master);
+        var vlen=Math.floor(ctx.sampleRate*2);
+        var vbuf=ctx.createBuffer(1,vlen,ctx.sampleRate); var vd=vbuf.getChannelData(0);
+        for(var i=0;i<vlen;i++) vd[i]=Math.random()*2-1;
+        var vsrc=ctx.createBufferSource(); vsrc.buffer=vbuf; vsrc.loop=true;
+        var vhp=ctx.createBiquadFilter(); vhp.type='highpass'; vhp.frequency.value=1300;
+        vinylGain=ctx.createGain(); vinylGain.gain.value=VINYL;
+        vsrc.connect(vhp); vhp.connect(vinylGain); vinylGain.connect(master);
+        vsrc.start();
+      }
+      if(ctx.state==='suspended') ctx.resume();
+    }catch(e){}
+  }
+  function connectVoice(node,wet){
+    try{
+      node.connect(musicFilter);
+      var send=ctx.createGain(); send.gain.value=wet; node.connect(send); send.connect(conv);
+    }catch(e){ ae(e); }
+  }
+  function noiseBurst(t,dur,midi){
+    try{
+      var len=Math.floor(ctx.sampleRate*dur);
+      var buf=ctx.createBuffer(1,len,ctx.sampleRate); var d=buf.getChannelData(0);
+      for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+      var src=ctx.createBufferSource(); src.buffer=buf;
+      var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=1800+(midi-50)*18; bp.Q.value=0.7;
+      var g=ctx.createGain(); g.gain.setValueAtTime(0.05,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      src.connect(bp); bp.connect(g); g.connect(musicFilter);
+      src.start(t); src.stop(t+dur+0.02);
+    }catch(e){ ae(e); }
+  }
+  function rhodes(midi,t,dur,v,bright){
+    try{
+      var f=mtof(midi);
+      var carrier=ctx.createOscillator(); carrier.type='sine'; carrier.frequency.value=f;
+      var carrier2=ctx.createOscillator(); carrier2.type='sine'; carrier2.frequency.value=f*1.006;
+      var mod=ctx.createOscillator(); mod.type='sine'; mod.frequency.value=f*2;
+      var modGain=ctx.createGain(); var depth=f*1.1;
+      modGain.gain.setValueAtTime(depth,t); modGain.gain.exponentialRampToValueAtTime(0.001,t+0.4);
+      mod.connect(modGain); modGain.connect(carrier.frequency);
+      var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=bright;
+      var g=ctx.createGain();
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(v,t+0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      carrier.connect(lp); carrier2.connect(lp); lp.connect(g);
+      connectVoice(g,0.5);
+      noiseBurst(t,0.035,midi);
+      carrier.start(t); carrier2.start(t); mod.start(t);
+      carrier.stop(t+dur+0.05); carrier2.stop(t+dur+0.05); mod.stop(t+dur+0.05);
+    }catch(e){ ae(e); }
+  }
+  function bass(midi,t,dur,v){
+    try{
+      var f=mtof(midi);
+      var o=ctx.createOscillator(); o.type='sine'; o.frequency.setValueAtTime(f*1.01,t); o.frequency.exponentialRampToValueAtTime(f,t+0.06);
+      var o2=ctx.createOscillator(); o2.type='triangle'; o2.frequency.value=f/2;
+      var lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=420;
+      var g=ctx.createGain();
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(lp); o2.connect(lp); lp.connect(g); connectVoice(g,0.18);
+      o.start(t); o2.start(t); o.stop(t+dur+0.05); o2.stop(t+dur+0.05);
+    }catch(e){ ae(e); }
+  }
+  function brush(t,v){
+    try{
+      var len=Math.floor(ctx.sampleRate*0.12);
+      var buf=ctx.createBuffer(1,len,ctx.sampleRate); var d=buf.getChannelData(0);
+      for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
+      var src=ctx.createBufferSource(); src.buffer=buf;
+      var bp=ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=6500; bp.Q.value=0.5;
+      var g=ctx.createGain(); g.gain.setValueAtTime(v*0.5,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.1);
+      src.connect(bp); bp.connect(g); g.connect(musicFilter);
+      src.start(t); src.stop(t+0.14);
+    }catch(e){}
+  }
+  function scheduleBar(barIndex,t0){
+    try{
+      var keyOff = (CH_KEY[chapterIdx]!==undefined)?CH_KEY[chapterIdx]:KEY;
+      var ch=PROG[barIndex%PROG.length].map(function(x){return x+keyOff;});
+      var beat=60/BPM;
+      bass(ch[0]-24, t0+jit(), beat*2.0, 0.5*vel());
+      bass(ch[0]-17, t0+beat*2+jit(), beat*1.3, 0.34*vel());
+      var comp=[ch[0],ch[1],ch[2],ch[3]].map(function(x){return x+12;});
+      comp.forEach(function(m,i){ rhodes(m, t0+beat+jit()+i*0.012, beat*1.5, 0.25*vel(), BRIGHT); });
+      if(Math.random()>0.35) rhodes(ch[1]+12, t0+beat*2+jit(), beat*1.3, 0.32*vel(), BRIGHT);
+      if(barIndex%2===1 && Math.random()>0.4){
+        var mel=(Math.random()<0.5)?ch[2]+19:ch[0]+19;
+        rhodes(mel, t0+beat*2+jit(), beat*1.6, 0.28*vel(), BRIGHT+300);
+      }
+      brush(t0, 0.7);
+      brush(t0+beat, 0.5);
+      brush(t0+beat*2, 0.5);
+      if(tension>0.4){
+        brush(t0+beat*1.5, 0.45);
+        var stab=[ch[0]+2, ch[1]+2, ch[3]+2].map(function(x){return x+12;});
+        stab.forEach(function(m){ rhodes(m, t0+beat+jit(), beat*1.1, 0.18*vel(), BRIGHT+500); });
+      }
+    }catch(e){ ae(e); }
+  }
+  function shimmer(){
+    try{
+      var t=ctx.currentTime+0.02;
+      [0,4,7,12].forEach(function(semi,i){
+        var o=ctx.createOscillator(); o.type='sine'; o.frequency.value=440*Math.pow(2,semi/12);
+        var g=ctx.createGain();
+        g.gain.setValueAtTime(0.0001,t+i*0.07);
+        g.gain.exponentialRampToValueAtTime(0.10,t+i*0.07+0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+i*0.07+0.5);
+        o.connect(g); g.connect(master);
+        o.start(t+i*0.07); o.stop(t+i*0.07+0.55);
+      });
+    }catch(e){}
+  }
+  function beep(f,t,dur,v){
+    try{
+      var o=ctx.createOscillator(); o.type='triangle'; o.frequency.value=f;
+      var g=ctx.createGain();
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(v,t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g); g.connect(master);
+      o.start(t); o.stop(t+dur+0.05);
+    }catch(e){}
+  }
+  function sting(type){
+    try{
+      var t=ctx.currentTime+0.01;
+      if(type==='gain'){ beep(659,t,0.18,0.13); beep(880,t+0.10,0.22,0.11); }
+      else { beep(330,t,0.22,0.13); beep(294,t+0.12,0.30,0.11); }
+    }catch(e){}
+  }
+  function tick(){
+    try{
+      tension += (tensionTarget - tension)*0.08;
+      var cutoff = 4500 + tension*(7000-4500);
+      if(musicFilter) musicFilter.frequency.setTargetAtTime(clamp(cutoff,3000,9000), ctx.currentTime, 0.1);
+    }catch(e){}
+  }
+  function scheduler(){
+    try{
+      var barDur=60/BPM*3;
+      while(nextBarTime < ctx.currentTime + 0.2){
+        scheduleBar(barIdx, nextBarTime);
+        nextBarTime += barDur; barIdx++;
+      }
+    }catch(e){}
+  }
+  return {
+    start:function(){
+      ensure();
+      if(!ctx || running) return;
+      running=true;
+      var begin=function(){
+        if(!master) return;
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001,master.gain.value), ctx.currentTime);
+        master.gain.linearRampToValueAtTime(muted?0.0001:MASTER_VOL, ctx.currentTime+1.6);
+        tension = BASE[chapterIdx]||0.2; tensionTarget = tension;
+        barIdx=0; nextBarTime=ctx.currentTime+0.25;
+        if(timer) clearInterval(timer); if(timer2) clearInterval(timer2);
+        timer=setInterval(scheduler, 25);
+        timer2=setInterval(tick, 50);
+      };
+      try{ var p=ctx.resume(); if(p&&p.then) p.then(begin); else begin(); }
+      catch(e){ begin(); }
+    },
+    suspendCtx:function(){ try{ if(ctx && ctx.state==='running') ctx.suspend(); }catch(e){} },
+    resumeCtx:function(){ try{ if(ctx && ctx.state==='suspended'){ var p=ctx.resume(); if(p&&p.then) p.then(function(){}); } }catch(e){} },
+    setChapter:function(idx){ chapterIdx=clamp(idx|0,0,BASE.length-1); },
+    setTension:function(t){ tensionTarget=clamp(t,0,1); },
+    baseFor:function(idx){ return BASE[clamp(idx|0,0,BASE.length-1)]; },
+    shimmer:function(){ if(running) shimmer(); },
+    sting:function(type){ if(running) sting(type); },
+    toggleMute:function(){
+      ensure(); muted=!muted;
+      if(master) master.gain.setTargetAtTime(muted?0.0001:MASTER_VOL, ctx.currentTime, 0.15);
+      var btn=document.getElementById('audio-toggle');
+      if(btn) btn.textContent = muted ? '🔇' : '🔊';
+      return muted;
+    },
+    isMuted:function(){ return muted; },
+    isRunning:function(){ return running; }
+  };
+})();
+
+// ===== 试听控制 =====
+window.__audioError = function(m){ setStatus('引擎内部错误：' + m); };
+var playBtn = document.getElementById('playBtn');
+var openBtn = document.getElementById('openBtn');
+var disc = document.getElementById('disc');
+var statusEl = document.getElementById('status');
+var playing = false;
+
+function setStatus(s){ statusEl.textContent = '状态：' + s; }
+
+function startPlay(){
+  try{
+    if(!window._audioCtx){
+      window._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    var ac = window._audioCtx;
+    var go = function(){
+      MusicEngine.start();
+      playing = true;
+      playBtn.textContent = '⏸ 暂停';
+      disc.classList.add('spin');
+    };
+    if(ac.state === 'suspended'){ ac.resume().then(go).catch(go); }
+    else { go(); }
+  }catch(e){ setStatus('启动失败：' + e.message); }
+}
+
+function pausePlay(){
+  MusicEngine.suspendCtx();
+  playing = false;
+  playBtn.textContent = '▶ 继续';
+  disc.classList.remove('spin');
+}
+
+function resumePlay(){
+  MusicEngine.resumeCtx();
+  playing = true;
+  playBtn.textContent = '⏸ 暂停';
+  disc.classList.add('spin');
+}
+
+playBtn.addEventListener('click', function(){
+  if(!playing){ if(MusicEngine.isRunning()){ resumePlay(); } else { startPlay(); } }
+  else { pausePlay(); }
+});
+
+openBtn.addEventListener('click', function(){ window.open(location.href, '_blank'); });
+
+// 沙箱检测：嵌入预览通常禁音频
+if(window.self !== window.top){
+  var warn = document.getElementById('warn');
+  warn.style.display = 'block';
+  warn.innerHTML = '⚠️ 检测到你在<b>嵌入预览</b>中打开，浏览器会禁用音频。<b>请点上方「在本机浏览器新标签打开本文件」</b>，或到文件管理器双击本文件用 Chrome/Edge 打开后再点播放。';
+}
+
+// 音频时钟自证：ctx.currentTime 在推进即说明调度在跑
+var lastT = 0;
+setInterval(function(){
+  if(!window._audioCtx){ return; }
+  var c = window._audioCtx;
+  var t = c.currentTime;
+  var moving = (t - lastT) > 0.05;
+  lastT = t;
+  if(playing){
+    if(moving){
+      setStatus('播放中 · ctx=' + c.state + ' · 音频时钟 t=' + t.toFixed(1) + 's · 调度推进中');
+    } else {
+      setStatus('已暂停(ctx=' + c.state + ') · 点继续恢复');
+    }
+  }
+}, 400);
+</script>
+</body>
+</html>
